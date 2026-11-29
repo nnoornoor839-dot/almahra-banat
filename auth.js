@@ -46,39 +46,115 @@ const TEACHER_CODE_ERROR = 'الرمز غير صحيح أو أُبطل؛ اطل�
 const TEACHER_DENIED_FLAG = 'almahra-teacher-denied';
 const TEACHER_PENDING_CODE = 'almahra-teacher-pending-code';
 let teacherDeniedReloaded = false;
+// بطاقة «ط»: الدخول بالرابط — صندوق انتظار برسائل متدرجة، مهلة 15 ث لكل محاولة، محاولة ثانية تلقائية، ثم رسالة اتصال بزر.
+const TEACHER_LINK_SLOW_MS = 5000;
+const TEACHER_LINK_TIMEOUT_MS = 15000;
+const TEACHER_LINK_TIMEOUT_CODE = 'teacher-link-timeout';
+const TEACHER_LINK_TEXT = {
+    wait: 'جارٍ الدخول برابطك…',
+    slow: 'الاتصال بطيء، ما زلنا نحاول…',
+    retrying: 'نعيد المحاولة…',
+    conn: 'تعذّر الاتصال؛ تحقّق من الإنترنت ثم اضغط إعادة\u00A0المحاولة',   // مسافة غير منكسرة: اسم الزر لا ينقسم بين سطرين
+    server: 'الدخول بالرابط متوقف من إعدادات الخادم؛ أخبر المشرف'
+};
+const TEACHER_NETWORK_CODES = ['auth/network-request-failed', 'unavailable', 'deadline-exceeded', TEACHER_LINK_TIMEOUT_CODE];
+const TEACHER_SERVER_CODES = ['auth/admin-restricted-operation', 'auth/operation-not-allowed'];
+let teacherLinkCode = null;
+// مرفوع حين ينتهي الدخول بالرابط بخطأ شبكة أو إعدادات خادم؛ يُخفض عند كل دخول بالرابط (إعادة المحاولة) فيبقى مخفوضاً بالنجاح.
+let teacherLinkFailed = false;
+// network = شبكة أو مهلة (الرمز يبقى، زر إعادة)؛ server = إعدادات الخادم (الرمز يبقى)؛ rejected = رفض حقيقي كما اليوم.
+function teacherErrorKind(err) {
+    const code = String(err?.code || '').replace(/^firestore\//, '');
+    if (TEACHER_NETWORK_CODES.includes(code)) return 'network';
+    if (TEACHER_SERVER_CODES.includes(code)) return 'server';
+    return 'rejected';
+}
+const teacherTimeoutError = () => Object.assign(new Error('timeout'), { code: TEACHER_LINK_TIMEOUT_CODE });
 
-window.almahraAuth.signInTeacherWithCode = async function(rawCode) {
+// ق60: هوية مجهولة قائمة (جلسة قديمة على الجوال) ← تحديث رمزها بالهوية نفسها بلا دخول جديد (ق4)؛
+// مستخدم بريد (مشرف) ← خروج ثم دخول مجهول؛ لا مستخدم ← دخول مجهول.
+// «ط»: attempt.cancelled يوقف محاولة انتهت مهلتها فلا تكتب بعدها، وattempt.createdUid الهوية التي أنشأتها.
+async function teacherCodeChain(code, teacherId, attempt = {}) {
+    const stop = () => { if (attempt.cancelled) throw teacherTimeoutError(); };
+    if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+    stop();
+    let user = auth.currentUser;
+    if (user && !user.isAnonymous) { await signOut(auth); user = null; stop(); }
+    if (!user) { user = (await signInAnonymously(auth)).user; attempt.createdUid = user.uid; stop(); }
+    const ref = doc(db, 'users', user.uid);
+    const existing = await getDoc(ref);
+    stop();
+    if (existing.exists()) await updateDoc(ref, { code });
+    else await setDoc(ref, { role: 'teacher', programId: 'general', teacherId, code });
+}
+
+// «ط»: محاولتان بمهلة 15 ث لكلٍّ (Promise.race على السلسلة كلها)؛ خطأ شبكة أو مهلة في الأولى ← خروج من الهوية المجهولة
+// التي أنشأتها (لا كتابتان متسابقتان) ثم الثانية بالرمز نفسه؛ الرفض الحقيقي وإعدادات الخادم بلا محاولة ثانية.
+async function teacherLinkSignIn(code, teacherId) {
+    setTeacherLinkStatus(TEACHER_LINK_TEXT.wait);
+    const slow = setTimeout(() => setTeacherLinkStatus(TEACHER_LINK_TEXT.slow), TEACHER_LINK_SLOW_MS);
+    try {
+        for (let n = 1; ; n++) {
+            const attempt = { cancelled: false, createdUid: null };
+            const run = teacherCodeChain(code, teacherId, attempt);
+            run.catch(() => {});
+            let timer = null;
+            try {
+                await Promise.race([run, new Promise((_, reject) => { timer = setTimeout(() => reject(teacherTimeoutError()), TEACHER_LINK_TIMEOUT_MS); })]);
+                return;
+            } catch (err) {
+                if (teacherErrorKind(err) !== 'network') throw err;
+                attempt.cancelled = true;
+                if (attempt.createdUid && auth.currentUser?.uid === attempt.createdUid) await signOut(auth).catch(() => {});
+                if (n >= 2) throw err;
+                clearTimeout(slow);
+                setTeacherLinkStatus(TEACHER_LINK_TEXT.retrying);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+    } finally {
+        clearTimeout(slow);
+    }
+}
+
+// options.link: الدخول برابط ?k= أو بزر «إعادة المحاولة» (صندوق الانتظار والمحاولة الثانية)؛ بدونه نموذج الرمز اليدوي كما هو.
+window.almahraAuth.signInTeacherWithCode = async function(rawCode, options = {}) {
+    const viaLink = !!options?.link;
     const raw = String(rawCode || '').replace(/\s+/g, '');
     const dot = raw.lastIndexOf('.');
     const code = dot > 0 ? raw.slice(0, dot + 1) + raw.slice(dot + 1).toUpperCase() : raw;
     if (dot < 1 || !/^[A-Z0-9]{12}$/.test(code.slice(dot + 1))) {
+        if (viaLink) try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}
         showLoginError(TEACHER_CODE_ERROR);
         return { success: false, code: 'TEACHER_CODE_INVALID' };
     }
     const teacherId = code.slice(0, dot);
-    // ق60: هوية مجهولة قائمة (جلسة قديمة على الجوال) ← تحديث رمزها بالهوية نفسها بلا دخول جديد (ق4)؛
-    // مستخدم بريد (مشرف) ← خروج ثم دخول مجهول؛ لا مستخدم ← دخول مجهول.
-    const pending = (async () => {
-        if (typeof auth.authStateReady === 'function') await auth.authStateReady();
-        let user = auth.currentUser;
-        if (user && !user.isAnonymous) { await signOut(auth); user = null; }
-        if (!user) user = (await signInAnonymously(auth)).user;
-        const ref = doc(db, 'users', user.uid);
-        const existing = await getDoc(ref);
-        if (existing.exists()) await updateDoc(ref, { code });
-        else await setDoc(ref, { role: 'teacher', programId: 'general', teacherId, code });
-    })();
+    if (viaLink) { teacherLinkCode = code; teacherLinkFailed = false; }
+    const pending = viaLink ? teacherLinkSignIn(code, teacherId) : teacherCodeChain(code, teacherId);
     teacherSignInPending = pending;
+    let keepPendingCode = false;
     try {
         await pending;
         return { success: true };
     } catch (err) {
+        const kind = viaLink ? teacherErrorKind(err) : 'rejected';
+        if (kind === 'network') {
+            keepPendingCode = true; teacherLinkFailed = true;
+            setTeacherLinkStatus(TEACHER_LINK_TEXT.conn, { error: true, retry: true });
+            return { success: false, code: 'TEACHER_NETWORK' };
+        }
+        if (kind === 'server') {
+            keepPendingCode = true; teacherLinkFailed = true;
+            setTeacherLinkStatus(TEACHER_LINK_TEXT.server, { error: true });
+            return { success: false, code: 'TEACHER_SERVER_CONFIG' };
+        }
         await signOut(auth).catch(() => {});
         showLoginError(TEACHER_CODE_ERROR);
         return { success: false, code: 'TEACHER_CODE_INVALID' };
     } finally {
         if (teacherSignInPending === pending) teacherSignInPending = null;
-        try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}
+        if (!keepPendingCode) try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}
     }
 };
 
@@ -113,7 +189,21 @@ function hideLogin() {
     document.body.classList.remove('auth-not-ready');
 }
 
+// بطاقة «ط»: صندوق حالة الدخول بالرابط داخل #teacherCodeForm؛ النص null يعيد النموذج كما هو.
+function setTeacherLinkStatus(text, { error = false, retry = false } = {}) {
+    const box = $('teacherLinkStatus');
+    if (!box) return;
+    const on = text !== null;
+    $('teacherCodeForm')?.classList.toggle('tch-link-busy', on);
+    box.classList.toggle('hidden', !on);
+    box.classList.toggle('is-error', on && error);
+    const line = $('teacherLinkText');
+    if (line) line.textContent = on ? text : '';
+    $('teacherLinkRetry')?.classList.toggle('hidden', !(on && retry));
+}
+
 function showLoginError(msg) {
+    setTeacherLinkStatus(null);
     const err = $('loginError');
     if (err) {
         err.textContent = msg;
@@ -248,7 +338,7 @@ window.almahraLogout = async function() {
     if (linkCode === null) return;
     $('teacherCodeForm')?.classList.remove('hidden');
     $('loginForm')?.classList.add('hidden');
-    window.almahraAuth.signInTeacherWithCode(linkCode);
+    window.almahraAuth.signInTeacherWithCode(linkCode, { link: true });
 })();
 
 onAuthStateChanged(auth, async (user) => {
@@ -267,6 +357,8 @@ onAuthStateChanged(auth, async (user) => {
         if (auth.currentUser?.uid !== user.uid) return;
 
         if (!userData || !userData.role) {
+            // «ط»: بعد فشل الدخول بالرابط (جلسة قديمة بلا اتصال، أو هوية مجهولة وصلت متأخرة) ← خروج صامت، ويبقى صندوق الاتصال وزره.
+            if (teacherLinkFailed) { await signOut(auth).catch(() => {}); return; }
             // لا يوجد دور معتمد لهذا الحساب
             console.warn('⚠️ لا يوجد دور معتمد للمستخدم:', user.email);
             await signOut(auth);
@@ -353,6 +445,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btn) btn.disabled = true;
         await window.almahraAuth.signInTeacherWithCode($('teacherCodeInput')?.value);
         if (btn) btn.disabled = false;
+    });
+    $('teacherLinkRetry')?.addEventListener('click', () => {
+        if (teacherLinkCode) window.almahraAuth.signInTeacherWithCode(teacherLinkCode, { link: true });
     });
     let deniedFlag = null;
     try { deniedFlag = sessionStorage.getItem(TEACHER_DENIED_FLAG); sessionStorage.removeItem(TEACHER_DENIED_FLAG); } catch (_) {}

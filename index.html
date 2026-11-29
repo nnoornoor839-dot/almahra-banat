@@ -535,7 +535,7 @@
         #loginOverlay .login-form.hidden { display:none; }
 
         /* توكنات وضع المعلم من DESIGN.md؛ نافذة المشرف لا تتأثر. */
-        :root { --green-700:#125c2f; --green-800:#0e4a26; --green-900:#0c3f20; --green-100:#e3f1e8; --green-50:#f1f8f3; --gold-600:#c9b14b; --gold-900:#6b5308; --ink:#13231a; --ink-2:#4a5a51; --ink-3:#5b6b62; --bg:#f4f6f5; --surface:#ffffff; --border:#d7e0da; --border-control:#7f9488; --red-700:#b42318; --red-50:#fef1f0; --red-200:#f0c4bf; --amber-800:#8a5300; --amber-50:#fff4dc; --disabled-bg:#e5e9e7; --disabled-text:#7a8680; }
+        :root { --green-700:#125c2f; --green-800:#0e4a26; --green-900:#0c3f20; --green-100:#e3f1e8; --green-50:#f1f8f3; --gold-600:#c9b14b; --gold-50:#faf6e4; --gold-900:#6b5308; --ink:#13231a; --ink-2:#4a5a51; --ink-3:#5b6b62; --bg:#f4f6f5; --surface:#ffffff; --border:#d7e0da; --border-control:#7f9488; --red-700:#b42318; --red-50:#fef1f0; --red-200:#f0c4bf; --amber-800:#8a5300; --amber-50:#fff4dc; --disabled-bg:#e5e9e7; --disabled-text:#7a8680; }
         body.teacher-mode { padding:0; background:#f4f6f5; font-family:'Cairo',sans-serif; }
         body.teacher-mode.event-not-selected > #teacherHome { visibility:visible; }
         #teacherHome { position:relative; width:min(100%,580px); flex:none; min-height:100dvh; max-width:580px; margin:0 auto; background:var(--bg); color:var(--ink); font-family:'Cairo',sans-serif; direction:rtl; }
@@ -757,6 +757,18 @@
         #loginOverlay .tch-chosen #loginRoleAdmin[aria-pressed=true], #loginOverlay .tch-chosen #loginRoleTeacher[aria-pressed=true] { background:var(--green-700); color:var(--surface); }
         #loginOverlay .login-logo img { height:220px; }
         #loginOverlay #teacherCodeForm:has(#loginError:not(.hidden)) #teacherCodeInput { border-color:var(--red-700); }
+        /* بطاقة «ط»: صندوق انتظار الدخول بالرابط وخطؤه بدل حقل الرمز وزر «دخول»؛ ألوان العلامة وحدها، والدوّار وحده يتحرك. */
+        #loginOverlay #teacherCodeForm.tch-link-busy > :not(#teacherLinkStatus) { display:none; }
+        #loginOverlay .tch-link-status { display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px 16px; border:1px solid var(--green-100); border-radius:12px; background:var(--green-50); color:var(--green-900); text-align:center; }
+        #loginOverlay .tch-link-status.hidden, #loginOverlay #teacherLinkRetry.hidden { display:none; }
+        #loginOverlay .tch-link-status p { margin:0; font-size:17px; font-weight:700; line-height:1.6; }
+        #loginOverlay .tch-link-spin { width:32px; height:32px; border-radius:50%; border:3px solid var(--green-100); border-top-color:var(--green-700); }
+        #loginOverlay .tch-link-status:not(.hidden):not(.is-error) .tch-link-spin { animation:tchLinkSpin .9s linear infinite !important; }
+        @keyframes tchLinkSpin { to { transform:rotate(360deg); } }
+        #loginOverlay .tch-link-status.is-error { border-color:var(--gold-600); background:var(--gold-50); }
+        #loginOverlay .tch-link-status.is-error .tch-link-spin { display:none; }
+        #loginOverlay #teacherLinkRetry { width:100%; }
+        #loginOverlay #teacherLinkRetry:focus-visible { outline:2px solid var(--green-700); outline-offset:2px; }
         #teacherSearch:focus, #teacherSearch:focus-visible { outline:2px solid var(--green-700); outline-offset:2px; border-color:var(--border-control); }
         .tch-badge { border:1px solid var(--border); background:var(--bg); color:var(--ink-2); }
         .teacher-card.recorded .tch-badge { border-color:var(--green-100); }
@@ -1581,7 +1593,8 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                 <button type="submit" id="loginBtn" class="login-btn">دخول</button>
                 <button type="button" id="forgotBtn" class="forgot-link">نسيت كلمة المرور؟</button>
             </form>
-            <form id="teacherCodeForm" class="login-form hidden"><label class="tch-field-label" for="teacherCodeInput">رمز الدخول</label><input id="teacherCodeInput" aria-label="رمز الدخول" autocomplete="off" dir="ltr"><button id="teacherCodeBtn" class="login-btn" type="submit">دخول</button></form>
+            <form id="teacherCodeForm" class="login-form hidden"><label class="tch-field-label" for="teacherCodeInput">رمز الدخول</label><input id="teacherCodeInput" aria-label="رمز الدخول" autocomplete="off" dir="ltr"><button id="teacherCodeBtn" class="login-btn" type="submit">دخول</button>
+                <div id="teacherLinkStatus" class="tch-link-status hidden"><span class="tch-link-spin" aria-hidden="true"></span><p id="teacherLinkText" role="status" aria-live="polite"></p><button type="button" id="teacherLinkRetry" class="login-btn hidden">إعادة المحاولة</button></div></form>
             <div id="loginError" class="login-error hidden"></div>
         </div>
     </div>

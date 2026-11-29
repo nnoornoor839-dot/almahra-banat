@@ -15633,7 +15633,8 @@
     "30": "بطاقة ج: يبدأ توقف العشاء عند الإقامة وينتهي بعد مدة الصلاة، مع حقلي الإعدادات والفحص المجدول وتوافق اللقطة القديمة",
     "31": "بطاقة و: خلفية توست المعلم بلون الأخضر الداكن من درجات العلامة",
     "32": "بطاقة ز: رسائل الأسبوع تقرأ آخر أسبوع دراسي محسوم بعد الحسم",
-    "33": "بطاقة ح: رسائل أولياء الأمور باسم برنامج الحوافز وتوقيعه الثلاثي وسطر تحفيزي وبلا التاريخ الهجري"
+    "33": "بطاقة ح: رسائل أولياء الأمور باسم برنامج الحوافز وتوقيعه الثلاثي وسطر تحفيزي وبلا التاريخ الهجري",
+    "34": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر"
   },
   "files": [
     {
@@ -45094,6 +45095,1010 @@
       {
         "file": "tests/message-text-local.test.cjs",
         "sha256": "42d89fc377ac515e62b2081f5a10059b286fd1ac7e0de59d55acff3b1c60266b"
+      }
+    ]
+  },
+  "teacherLoginWait": {
+    "category": 34,
+    "baseline": "154ca69",
+    "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+    "changes": [
+      {
+        "file": "auth.js",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "081a67aaaa8b81e5dec4ef1db5ab08d38f5a6e37586ffe7ad594038ff53d93a2",
+        "sha256": "24ec1111773bc8b8344a31947f78e02dce0fe412c80ac3266564f0fa608b8efa",
+        "hunks": [
+          {
+            "oldLine": 49,
+            "newLine": 49,
+            "before": [],
+            "after": [
+              "// بطاقة «ط»: الدخول بالرابط — صندوق انتظار برسائل متدرجة، مهلة 15 ث لكل محاولة، محاولة ثانية تلقائية، ثم رسالة اتصال بزر.",
+              "const TEACHER_LINK_SLOW_MS = 5000;",
+              "const TEACHER_LINK_TIMEOUT_MS = 15000;",
+              "const TEACHER_LINK_TIMEOUT_CODE = 'teacher-link-timeout';",
+              "const TEACHER_LINK_TEXT = {",
+              "    wait: 'جارٍ الدخول برابطك…',",
+              "    slow: 'الاتصال بطيء، ما زلنا نحاول…',",
+              "    retrying: 'نعيد المحاولة…',",
+              "    conn: 'تعذّر الاتصال؛ تحقّق من الإنترنت ثم اضغط إعادة\\u00A0المحاولة',   // مسافة غير منكسرة: اسم الزر لا ينقسم بين سطرين",
+              "    server: 'الدخول بالرابط متوقف من إعدادات الخادم؛ أخبر المشرف'",
+              "};",
+              "const TEACHER_NETWORK_CODES = ['auth/network-request-failed', 'unavailable', 'deadline-exceeded', TEACHER_LINK_TIMEOUT_CODE];",
+              "const TEACHER_SERVER_CODES = ['auth/admin-restricted-operation', 'auth/operation-not-allowed'];",
+              "let teacherLinkCode = null;",
+              "// مرفوع حين ينتهي الدخول بالرابط بخطأ شبكة أو إعدادات خادم؛ يُخفض عند كل دخول بالرابط (إعادة المحاولة) فيبقى مخفوضاً بالنجاح.",
+              "let teacherLinkFailed = false;",
+              "// network = شبكة أو مهلة (الرمز يبقى، زر إعادة)؛ server = إعدادات الخادم (الرمز يبقى)؛ rejected = رفض حقيقي كما اليوم.",
+              "function teacherErrorKind(err) {",
+              "    const code = String(err?.code || '').replace(/^firestore\\//, '');",
+              "    if (TEACHER_NETWORK_CODES.includes(code)) return 'network';",
+              "    if (TEACHER_SERVER_CODES.includes(code)) return 'server';",
+              "    return 'rejected';",
+              "}",
+              "const teacherTimeoutError = () => Object.assign(new Error('timeout'), { code: TEACHER_LINK_TIMEOUT_CODE });",
+              "",
+              "// ق60: هوية مجهولة قائمة (جلسة قديمة على الجوال) ← تحديث رمزها بالهوية نفسها بلا دخول جديد (ق4)؛",
+              "// مستخدم بريد (مشرف) ← خروج ثم دخول مجهول؛ لا مستخدم ← دخول مجهول.",
+              "// «ط»: attempt.cancelled يوقف محاولة انتهت مهلتها فلا تكتب بعدها، وattempt.createdUid الهوية التي أنشأتها.",
+              "async function teacherCodeChain(code, teacherId, attempt = {}) {",
+              "    const stop = () => { if (attempt.cancelled) throw teacherTimeoutError(); };",
+              "    if (typeof auth.authStateReady === 'function') await auth.authStateReady();",
+              "    stop();",
+              "    let user = auth.currentUser;",
+              "    if (user && !user.isAnonymous) { await signOut(auth); user = null; stop(); }",
+              "    if (!user) { user = (await signInAnonymously(auth)).user; attempt.createdUid = user.uid; stop(); }",
+              "    const ref = doc(db, 'users', user.uid);",
+              "    const existing = await getDoc(ref);",
+              "    stop();",
+              "    if (existing.exists()) await updateDoc(ref, { code });",
+              "    else await setDoc(ref, { role: 'teacher', programId: 'general', teacherId, code });",
+              "}",
+              "",
+              "// «ط»: محاولتان بمهلة 15 ث لكلٍّ (Promise.race على السلسلة كلها)؛ خطأ شبكة أو مهلة في الأولى ← خروج من الهوية المجهولة",
+              "// التي أنشأتها (لا كتابتان متسابقتان) ثم الثانية بالرمز نفسه؛ الرفض الحقيقي وإعدادات الخادم بلا محاولة ثانية.",
+              "async function teacherLinkSignIn(code, teacherId) {",
+              "    setTeacherLinkStatus(TEACHER_LINK_TEXT.wait);",
+              "    const slow = setTimeout(() => setTeacherLinkStatus(TEACHER_LINK_TEXT.slow), TEACHER_LINK_SLOW_MS);",
+              "    try {",
+              "        for (let n = 1; ; n++) {",
+              "            const attempt = { cancelled: false, createdUid: null };",
+              "            const run = teacherCodeChain(code, teacherId, attempt);",
+              "            run.catch(() => {});",
+              "            let timer = null;",
+              "            try {",
+              "                await Promise.race([run, new Promise((_, reject) => { timer = setTimeout(() => reject(teacherTimeoutError()), TEACHER_LINK_TIMEOUT_MS); })]);",
+              "                return;",
+              "            } catch (err) {",
+              "                if (teacherErrorKind(err) !== 'network') throw err;",
+              "                attempt.cancelled = true;",
+              "                if (attempt.createdUid && auth.currentUser?.uid === attempt.createdUid) await signOut(auth).catch(() => {});",
+              "                if (n >= 2) throw err;",
+              "                clearTimeout(slow);",
+              "                setTeacherLinkStatus(TEACHER_LINK_TEXT.retrying);",
+              "            } finally {",
+              "                clearTimeout(timer);",
+              "            }",
+              "        }",
+              "    } finally {",
+              "        clearTimeout(slow);",
+              "    }",
+              "}"
+            ]
+          },
+          {
+            "oldLine": 50,
+            "newLine": 121,
+            "before": [
+              "window.almahraAuth.signInTeacherWithCode = async function(rawCode) {"
+            ],
+            "after": [
+              "// options.link: الدخول برابط ?k= أو بزر «إعادة المحاولة» (صندوق الانتظار والمحاولة الثانية)؛ بدونه نموذج الرمز اليدوي كما هو.",
+              "window.almahraAuth.signInTeacherWithCode = async function(rawCode, options = {}) {",
+              "    const viaLink = !!options?.link;"
+            ]
+          },
+          {
+            "oldLine": 55,
+            "newLine": 128,
+            "before": [],
+            "after": [
+              "        if (viaLink) try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}"
+            ]
+          },
+          {
+            "oldLine": 59,
+            "newLine": 133,
+            "before": [
+              "    // ق60: هوية مجهولة قائمة (جلسة قديمة على الجوال) ← تحديث رمزها بالهوية نفسها بلا دخول جديد (ق4)؛",
+              "    // مستخدم بريد (مشرف) ← خروج ثم دخول مجهول؛ لا مستخدم ← دخول مجهول.",
+              "    const pending = (async () => {",
+              "        if (typeof auth.authStateReady === 'function') await auth.authStateReady();",
+              "        let user = auth.currentUser;",
+              "        if (user && !user.isAnonymous) { await signOut(auth); user = null; }",
+              "        if (!user) user = (await signInAnonymously(auth)).user;",
+              "        const ref = doc(db, 'users', user.uid);",
+              "        const existing = await getDoc(ref);",
+              "        if (existing.exists()) await updateDoc(ref, { code });",
+              "        else await setDoc(ref, { role: 'teacher', programId: 'general', teacherId, code });",
+              "    })();"
+            ],
+            "after": [
+              "    if (viaLink) { teacherLinkCode = code; teacherLinkFailed = false; }",
+              "    const pending = viaLink ? teacherLinkSignIn(code, teacherId) : teacherCodeChain(code, teacherId);"
+            ]
+          },
+          {
+            "oldLine": 72,
+            "newLine": 136,
+            "before": [],
+            "after": [
+              "    let keepPendingCode = false;"
+            ]
+          },
+          {
+            "oldLine": 76,
+            "newLine": 141,
+            "before": [],
+            "after": [
+              "        const kind = viaLink ? teacherErrorKind(err) : 'rejected';",
+              "        if (kind === 'network') {",
+              "            keepPendingCode = true; teacherLinkFailed = true;",
+              "            setTeacherLinkStatus(TEACHER_LINK_TEXT.conn, { error: true, retry: true });",
+              "            return { success: false, code: 'TEACHER_NETWORK' };",
+              "        }",
+              "        if (kind === 'server') {",
+              "            keepPendingCode = true; teacherLinkFailed = true;",
+              "            setTeacherLinkStatus(TEACHER_LINK_TEXT.server, { error: true });",
+              "            return { success: false, code: 'TEACHER_SERVER_CONFIG' };",
+              "        }"
+            ]
+          },
+          {
+            "oldLine": 81,
+            "newLine": 157,
+            "before": [
+              "        try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}"
+            ],
+            "after": [
+              "        if (!keepPendingCode) try { sessionStorage.removeItem(TEACHER_PENDING_CODE); } catch (_) {}"
+            ]
+          },
+          {
+            "oldLine": 116,
+            "newLine": 192,
+            "before": [],
+            "after": [
+              "// بطاقة «ط»: صندوق حالة الدخول بالرابط داخل #teacherCodeForm؛ النص null يعيد النموذج كما هو.",
+              "function setTeacherLinkStatus(text, { error = false, retry = false } = {}) {",
+              "    const box = $('teacherLinkStatus');",
+              "    if (!box) return;",
+              "    const on = text !== null;",
+              "    $('teacherCodeForm')?.classList.toggle('tch-link-busy', on);",
+              "    box.classList.toggle('hidden', !on);",
+              "    box.classList.toggle('is-error', on && error);",
+              "    const line = $('teacherLinkText');",
+              "    if (line) line.textContent = on ? text : '';",
+              "    $('teacherLinkRetry')?.classList.toggle('hidden', !(on && retry));",
+              "}",
+              ""
+            ]
+          },
+          {
+            "oldLine": 117,
+            "newLine": 206,
+            "before": [],
+            "after": [
+              "    setTeacherLinkStatus(null);"
+            ]
+          },
+          {
+            "oldLine": 251,
+            "newLine": 341,
+            "before": [
+              "    window.almahraAuth.signInTeacherWithCode(linkCode);"
+            ],
+            "after": [
+              "    window.almahraAuth.signInTeacherWithCode(linkCode, { link: true });"
+            ]
+          },
+          {
+            "oldLine": 270,
+            "newLine": 360,
+            "before": [],
+            "after": [
+              "            // «ط»: بعد فشل الدخول بالرابط (جلسة قديمة بلا اتصال، أو هوية مجهولة وصلت متأخرة) ← خروج صامت، ويبقى صندوق الاتصال وزره.",
+              "            if (teacherLinkFailed) { await signOut(auth).catch(() => {}); return; }"
+            ]
+          },
+          {
+            "oldLine": 357,
+            "newLine": 449,
+            "before": [],
+            "after": [
+              "    $('teacherLinkRetry')?.addEventListener('click', () => {",
+              "        if (teacherLinkCode) window.almahraAuth.signInTeacherWithCode(teacherLinkCode, { link: true });",
+              "    });"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "index.html",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "8ccb2a893a787bd6ac2e2ef757b03ba79f3494b8162833b57d8cedc57aabb142",
+        "sha256": "39940f8e2602c1647bbe6b356c0b71a421b6b6ddbfaa79e83502597f08652cba",
+        "hunks": [
+          {
+            "oldLine": 538,
+            "newLine": 538,
+            "before": [
+              "        :root { --green-700:#125c2f; --green-800:#0e4a26; --green-900:#0c3f20; --green-100:#e3f1e8; --green-50:#f1f8f3; --gold-600:#c9b14b; --gold-900:#6b5308; --ink:#13231a; --ink-2:#4a5a51; --ink-3:#5b6b62; --bg:#f4f6f5; --surface:#ffffff; --border:#d7e0da; --border-control:#7f9488; --red-700:#b42318; --red-50:#fef1f0; --red-200:#f0c4bf; --amber-800:#8a5300; --amber-50:#fff4dc; --disabled-bg:#e5e9e7; --disabled-text:#7a8680; }"
+            ],
+            "after": [
+              "        :root { --green-700:#125c2f; --green-800:#0e4a26; --green-900:#0c3f20; --green-100:#e3f1e8; --green-50:#f1f8f3; --gold-600:#c9b14b; --gold-50:#faf6e4; --gold-900:#6b5308; --ink:#13231a; --ink-2:#4a5a51; --ink-3:#5b6b62; --bg:#f4f6f5; --surface:#ffffff; --border:#d7e0da; --border-control:#7f9488; --red-700:#b42318; --red-50:#fef1f0; --red-200:#f0c4bf; --amber-800:#8a5300; --amber-50:#fff4dc; --disabled-bg:#e5e9e7; --disabled-text:#7a8680; }"
+            ]
+          },
+          {
+            "oldLine": 760,
+            "newLine": 760,
+            "before": [],
+            "after": [
+              "        /* بطاقة «ط»: صندوق انتظار الدخول بالرابط وخطؤه بدل حقل الرمز وزر «دخول»؛ ألوان العلامة وحدها، والدوّار وحده يتحرك. */",
+              "        #loginOverlay #teacherCodeForm.tch-link-busy > :not(#teacherLinkStatus) { display:none; }",
+              "        #loginOverlay .tch-link-status { display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px 16px; border:1px solid var(--green-100); border-radius:12px; background:var(--green-50); color:var(--green-900); text-align:center; }",
+              "        #loginOverlay .tch-link-status.hidden, #loginOverlay #teacherLinkRetry.hidden { display:none; }",
+              "        #loginOverlay .tch-link-status p { margin:0; font-size:17px; font-weight:700; line-height:1.6; }",
+              "        #loginOverlay .tch-link-spin { width:32px; height:32px; border-radius:50%; border:3px solid var(--green-100); border-top-color:var(--green-700); }",
+              "        #loginOverlay .tch-link-status:not(.hidden):not(.is-error) .tch-link-spin { animation:tchLinkSpin .9s linear infinite !important; }",
+              "        @keyframes tchLinkSpin { to { transform:rotate(360deg); } }",
+              "        #loginOverlay .tch-link-status.is-error { border-color:var(--gold-600); background:var(--gold-50); }",
+              "        #loginOverlay .tch-link-status.is-error .tch-link-spin { display:none; }",
+              "        #loginOverlay #teacherLinkRetry { width:100%; }",
+              "        #loginOverlay #teacherLinkRetry:focus-visible { outline:2px solid var(--green-700); outline-offset:2px; }"
+            ]
+          },
+          {
+            "oldLine": 1584,
+            "newLine": 1596,
+            "before": [
+              "            <form id=\"teacherCodeForm\" class=\"login-form hidden\"><label class=\"tch-field-label\" for=\"teacherCodeInput\">رمز الدخول</label><input id=\"teacherCodeInput\" aria-label=\"رمز الدخول\" autocomplete=\"off\" dir=\"ltr\"><button id=\"teacherCodeBtn\" class=\"login-btn\" type=\"submit\">دخول</button></form>"
+            ],
+            "after": [
+              "            <form id=\"teacherCodeForm\" class=\"login-form hidden\"><label class=\"tch-field-label\" for=\"teacherCodeInput\">رمز الدخول</label><input id=\"teacherCodeInput\" aria-label=\"رمز الدخول\" autocomplete=\"off\" dir=\"ltr\"><button id=\"teacherCodeBtn\" class=\"login-btn\" type=\"submit\">دخول</button>",
+              "                <div id=\"teacherLinkStatus\" class=\"tch-link-status hidden\"><span class=\"tch-link-spin\" aria-hidden=\"true\"></span><p id=\"teacherLinkText\" role=\"status\" aria-live=\"polite\"></p><button type=\"button\" id=\"teacherLinkRetry\" class=\"login-btn hidden\">إعادة المحاولة</button></div></form>"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/helpers/general-knights-cleanup-audit.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "394ebf59cf24813c29a9daacc825670a595f6d41b5b4f52a3109f0cc8acc5e5a",
+        "sha256": "1739fb3c408f9a2617c747f342df0a00d851d824c0356736743c7d1d85d51fc0",
+        "hunks": [
+          {
+            "oldLine": 5,
+            "newLine": 5,
+            "before": [
+              "    text = require('./teacher-offline-audit.cjs').beforeTeacherOffline(require('./tv-isha-audit.cjs').beforeTvIsha(require('./teacher-toast-audit.cjs').beforeTeacherToastColor(require('./week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./message-text-audit.cjs').beforeParentMessageText(text, file), file), file), file), file);"
+            ],
+            "after": [
+              "    text = require('./teacher-offline-audit.cjs').beforeTeacherOffline(require('./tv-isha-audit.cjs').beforeTvIsha(require('./teacher-toast-audit.cjs').beforeTeacherToastColor(require('./week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./message-text-audit.cjs').beforeParentMessageText(require('./teacher-login-wait-audit.cjs').beforeTeacherLoginWait(text, file), file), file), file), file), file);"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/helpers/knights-oneplace-audit.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "15ce8daea523bd6ab8fc78a4ffaa578781c01c171ee3cd9f7419f73526821f33",
+        "sha256": "52b80c5758ec7517b65adff24a6107bfae0ab05271c818d70442f6cb125b1c96",
+        "hunks": [
+          {
+            "oldLine": 14,
+            "newLine": 14,
+            "before": [
+              "    text = require('./teacher-offline-audit.cjs').beforeTeacherOffline(require('./tv-isha-audit.cjs').beforeTvIsha(require('./teacher-toast-audit.cjs').beforeTeacherToastColor(require('./week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./message-text-audit.cjs').beforeParentMessageText(text, file), file), file), file), file);"
+            ],
+            "after": [
+              "    text = require('./teacher-offline-audit.cjs').beforeTeacherOffline(require('./tv-isha-audit.cjs').beforeTvIsha(require('./teacher-toast-audit.cjs').beforeTeacherToastColor(require('./week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./message-text-audit.cjs').beforeParentMessageText(require('./teacher-login-wait-audit.cjs').beforeTeacherLoginWait(text, file), file), file), file), file), file);"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/journey-fixes-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "2fa7b3cd07b07c4eb36a94a7c30e1679e749d4de1ca4f4d1693785a5f5da418d",
+        "sha256": "d2491b7acbf18d57376996e34c68049e1eb4af8206dec7763d1629990c6a760f",
+        "hunks": [
+          {
+            "oldLine": 37,
+            "newLine": 37,
+            "before": [
+              "    const added = new Set([...audit.journeyFixesAddedFiles, ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(row => row.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.journeyFixesAddedFiles, ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(row => row.file));"
+            ]
+          },
+          {
+            "oldLine": 69,
+            "newLine": 69,
+            "before": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'categories'))"
+            ],
+            "after": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'teacherLoginWait' && key !== 'categories'))"
+            ]
+          },
+          {
+            "oldLine": 71,
+            "newLine": 71,
+            "before": [
+              "    const categories = { ...audit.categories }; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33'];"
+            ],
+            "after": [
+              "    const categories = { ...audit.categories }; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33']; delete categories['34'];"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-last-week-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "1eb4a2a3fc7b94f30b3ad9b6d6d224e482eadf49eab2aa0b674ec72d4daeefa1",
+        "sha256": "fb484008d2f8d57e67baf8cce6570f6956f8e56ef8e4ac6420fb5bcbef41ff70",
+        "hunks": [
+          {
+            "oldLine": 23,
+            "newLine": 23,
+            "before": [
+              "    const added = new Set([...audit.knightsLastWeekAddedFiles, ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(row => row.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsLastWeekAddedFiles, ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(row => row.file));"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-lines-x3-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "5dd7e321ce859c700f456d69dcd2c23155683378ae32437f6535d8e1075d1a9b",
+        "sha256": "34aa1c2ef971bbbb3a6ed062c462bc541842ff5433702cdb3a8da98225e7dc85",
+        "hunks": [
+          {
+            "oldLine": 24,
+            "newLine": 24,
+            "before": [
+              "    const added = new Set([...audit.knightsLinesX3AddedFiles, ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(row => row.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsLinesX3AddedFiles, ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(row => row.file));"
+            ]
+          },
+          {
+            "oldLine": 51,
+            "newLine": 51,
+            "before": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsLinesX3') && !key.startsWith('knightsTvPoints') && !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'categories'))"
+            ],
+            "after": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsLinesX3') && !key.startsWith('knightsTvPoints') && !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'teacherLoginWait' && key !== 'categories'))"
+            ]
+          },
+          {
+            "oldLine": 53,
+            "newLine": 53,
+            "before": [
+              "    const categories = { ...audit.categories }; delete categories['17']; delete categories['18']; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33'];"
+            ],
+            "after": [
+              "    const categories = { ...audit.categories }; delete categories['17']; delete categories['18']; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33']; delete categories['34'];"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "9d45ea501b3589b8a1745ba54935dc3b830bf90eb04f722068b8d85b7db7e058",
+        "sha256": "88f7dcfd726ad6c91c1aec4661fae4d76d678849e93963d50636d2097f56b836",
+        "hunks": [
+          {
+            "oldLine": 375,
+            "newLine": 375,
+            "before": [
+              "        assert.equal(require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(fs.readFileSync(root+'/'+f,'utf8'), f), f), f),f),f),f),"
+            ],
+            "after": [
+              "        assert.equal(require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(fs.readFileSync(root+'/'+f,'utf8'), f), f), f), f),f),f),f),"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-oneplace-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "a78077f23407f6b2f7bd757d993aacf57fc93d53bf1eade9661c8040f680969d",
+        "sha256": "6588106b536dc5f8bdeeb97d1c527219f5e74348ea55ae7e118c2becac140c69",
+        "hunks": [
+          {
+            "oldLine": 23,
+            "newLine": 23,
+            "before": [
+              "    const added = new Set([...audit.knightsOnePlaceAddedFiles, ...(audit.knightsOnePlaceP2AddedFiles || []), ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(r => r.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsOnePlaceAddedFiles, ...(audit.knightsOnePlaceP2AddedFiles || []), ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(r => r.file));"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-oneplace-p2-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "396a5633d861a047f463a683a5bbb0bbe6c669ca6956541abece67cb8f08229d",
+        "sha256": "75b889bfcdfb45a9ba4661d754519e71701a8760cdb3865a03622e8086e64c52",
+        "hunks": [
+          {
+            "oldLine": 26,
+            "newLine": 26,
+            "before": [
+              "    const added = new Set([...audit.knightsOnePlaceP2AddedFiles, ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(r => r.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsOnePlaceP2AddedFiles, ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(r => r.file));"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-oneplace-p3-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "10d92aefd4968fb3033c31d7b075f42a83ba0688c6d56864dc80e62317a80ce4",
+        "sha256": "6a5a974c0b924374a9c65c59bfa013719ce1a1de5e3ef100a208956b7cfdffec",
+        "hunks": [
+          {
+            "oldLine": 26,
+            "newLine": 26,
+            "before": [
+              "    const added = new Set([...audit.knightsOnePlaceP3AddedFiles, ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(r => r.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsOnePlaceP3AddedFiles, ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(r => r.file));"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-oneplace-p4-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "aba7373ccf0fab04b6f1cdfd4a80f49ae9369bff394a3174448e26d8376a9e45",
+        "sha256": "2ba613e1323683440834af2cbba90a328b26042c5b6ce9a92aa332c222ab5688",
+        "hunks": [
+          {
+            "oldLine": 27,
+            "newLine": 27,
+            "before": [
+              "    const added = new Set([...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(r => r.file));"
+            ],
+            "after": [
+              "    const added = new Set([...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(r => r.file));"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-owner-auto-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "f2a8c71db3cebe54daffc02fd7ddf57ced5ffb2e1520c435bf2a950230e7ea53",
+        "sha256": "f2a857edfebda269bcb1c828ebaa191a22c3f627372b7a35f29652c236222d7e",
+        "hunks": [
+          {
+            "oldLine": 326,
+            "newLine": 326,
+            "before": [
+              "    const changed = cp.execFileSync('git', ['diff','--name-only','186a18e'], {cwd:root,encoding:'utf8'}).trim().split(/\\r?\\n/).filter(f => f && f !== 'tests/rules/design-expectation-audit.json' && !audit.knightsOwnerAutoAddedFiles.some(r => r.file === f) && ![...audit.knightsOnePlaceAddedFiles, ...(audit.knightsOnePlaceP2AddedFiles || []), ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].some(r => r.file === f) && changesFrom(f,'186a18e').hunks.length).sort();"
+            ],
+            "after": [
+              "    const changed = cp.execFileSync('git', ['diff','--name-only','186a18e'], {cwd:root,encoding:'utf8'}).trim().split(/\\r?\\n/).filter(f => f && f !== 'tests/rules/design-expectation-audit.json' && !audit.knightsOwnerAutoAddedFiles.some(r => r.file === f) && ![...audit.knightsOnePlaceAddedFiles, ...(audit.knightsOnePlaceP2AddedFiles || []), ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].some(r => r.file === f) && changesFrom(f,'186a18e').hunks.length).sort();"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-r2b-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "967f0c15c7153d54a2df8344558a56457f4cc6340229706d9a5fd1bc85b2be3c",
+        "sha256": "f9d255e0d818bea5f8a6f4722cffa54df4912cdc5beaebb55999daa87d9d117b",
+        "hunks": [
+          {
+            "oldLine": 361,
+            "newLine": 361,
+            "before": [
+              "        const current=require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(fs.readFileSync(root+'/'+f,'utf8'), f), f), f),f),f),f);"
+            ],
+            "after": [
+              "        const current=require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(fs.readFileSync(root+'/'+f,'utf8'), f), f), f), f),f),f),f);"
+            ]
+          },
+          {
+            "oldLine": 367,
+            "newLine": 367,
+            "before": [
+              "        assert.equal(source(name,name==='buildWeekKnightsRow'?reviewed:name==='buildGeneralWeeklyMessage'?require('./helpers/message-text-audit.cjs').beforeParentMessageText(fs.readFileSync(root+'/index.html','utf8')):undefined),source(name,original),name);"
+            ],
+            "after": [
+              "        assert.equal(source(name,name==='buildWeekKnightsRow'?reviewed:name==='buildGeneralWeeklyMessage'?require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(fs.readFileSync(root+'/index.html','utf8'))):undefined),source(name,original),name);"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-rising-star-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "661aaead612667d90be8421b87cf33a08f5dde417b7d9107a70ab4286f8bf4ae",
+        "sha256": "9f5a0b2ad5c98a4446c6b23f260df01141d57c5dda8dfd23afe3945cdb6afb07",
+        "hunks": [
+          {
+            "oldLine": 37,
+            "newLine": 37,
+            "before": [
+              "    const added = new Set([...audit.knightsRisingStarAddedFiles, ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(row => row.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsRisingStarAddedFiles, ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(row => row.file));"
+            ]
+          },
+          {
+            "oldLine": 72,
+            "newLine": 72,
+            "before": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'categories'))"
+            ],
+            "after": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'teacherLoginWait' && key !== 'categories'))"
+            ]
+          },
+          {
+            "oldLine": 74,
+            "newLine": 74,
+            "before": [
+              "    const categories = { ...audit.categories }; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33'];"
+            ],
+            "after": [
+              "    const categories = { ...audit.categories }; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33']; delete categories['34'];"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-rising-star-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "ef89ead02394a1743732165c283f0c87042a29f704197d3a2ff45849cd660297",
+        "sha256": "e63213b4ab2615910a3ecc23dd7e8da75b169f542cee6cd421676b4657bafff1",
+        "hunks": [
+          {
+            "oldLine": 757,
+            "newLine": 757,
+            "before": [
+              "    assert.equal(tvCore(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(lf(fs.readFileSync(path.join(root, 'tv.js'), 'utf8')), 'tv.js'), 'tv.js'), 'tv.js'), 'tv.js')), tvCore(atBase('tv.js')), 'tv.js قبل الرسم (makeSlides والحالة)');"
+            ],
+            "after": [
+              "    assert.equal(tvCore(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(lf(fs.readFileSync(path.join(root, 'tv.js'), 'utf8')), 'tv.js'), 'tv.js'), 'tv.js'), 'tv.js'), 'tv.js')), tvCore(atBase('tv.js')), 'tv.js قبل الرسم (makeSlides والحالة)');"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/knights-tv-points-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "5f1cb7d8fc31a41afa391bba9377414cdff6df10667e4007b664251adfc0e4ec",
+        "sha256": "83a5a37b5fd868e75aba418e83311e61d54ddff711e8584a6b072f4a3aa3e71a",
+        "hunks": [
+          {
+            "oldLine": 24,
+            "newLine": 24,
+            "before": [
+              "    const added = new Set([...audit.knightsTvPointsAddedFiles, ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || [])].map(row => row.file));"
+            ],
+            "after": [
+              "    const added = new Set([...audit.knightsTvPointsAddedFiles, ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || [])].map(row => row.file));"
+            ]
+          },
+          {
+            "oldLine": 55,
+            "newLine": 55,
+            "before": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsTvPoints') && !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'categories'))"
+            ],
+            "after": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('knightsTvPoints') && !key.startsWith('knightsRisingStar') && !key.startsWith('journeyFixes') && !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'teacherLoginWait' && key !== 'categories'))"
+            ]
+          },
+          {
+            "oldLine": 57,
+            "newLine": 57,
+            "before": [
+              "    const categories = { ...audit.categories }; delete categories['18']; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33'];"
+            ],
+            "after": [
+              "    const categories = { ...audit.categories }; delete categories['18']; delete categories['19']; delete categories['20']; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33']; delete categories['34'];"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/surah-search-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "177447aa3695fb1f0c27d7c88fd2575b28090eb0f15a2f711dea2bb315d5c786",
+        "sha256": "9196b4dee9374d285ae932ded7a3a401bdc77e9d1cb8fdd18cab1579a7145355",
+        "hunks": [
+          {
+            "oldLine": 120,
+            "newLine": 120,
+            "before": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'categories'))"
+            ],
+            "after": [
+              "    for (const key of Object.keys(audit).filter(key => !key.startsWith('surahSearch') && !key.startsWith('teacherAccounts') && key !== 'teacherOffline' && key !== 'tvIshaIqama' && key !== 'teacherToastColor' && key !== 'weekMessagesLastSchoolWeek' && key !== 'parentMessageText' && key !== 'teacherLoginWait' && key !== 'categories'))"
+            ]
+          },
+          {
+            "oldLine": 122,
+            "newLine": 122,
+            "before": [
+              "    const categories = { ...audit.categories }; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33'];"
+            ],
+            "after": [
+              "    const categories = { ...audit.categories }; delete categories['22']; delete categories['23']; delete categories['24']; delete categories['29']; delete categories['30']; delete categories['31']; delete categories['32']; delete categories['33']; delete categories['34'];"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/teacher-ui-audit-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "ed79beb4e34bc3e34468fe8106477067563086f67807da736cfe3d92efc9a9e2",
+        "sha256": "c022265680a63ce14ee58356fe79251b032ebe6ffe3bc8e9aee571ec2556a564",
+        "hunks": [
+          {
+            "oldLine": 21,
+            "newLine": 21,
+            "before": [
+              "const current = file => require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(file), file), file), file), file), file), file);"
+            ],
+            "after": [
+              "const current = file => require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(file), file), file), file), file), file), file), file);"
+            ]
+          },
+          {
+            "oldLine": 27,
+            "newLine": 27,
+            "before": [],
+            "after": [
+              "const added34 = () => require('./rules/design-expectation-audit.json').teacherLoginWait.addedFiles.map(r => r.file);"
+            ]
+          },
+          {
+            "oldLine": 43,
+            "newLine": 44,
+            "before": [
+              "            && (!audit.parentMessageText.changes.some(r => r.file === file) || audit.teacherAccountsChanges.some(r => r.file === file))).sort();"
+            ],
+            "after": [
+              "            && (!audit.parentMessageText.changes.some(r => r.file === file) || audit.teacherAccountsChanges.some(r => r.file === file))",
+              "            && (!audit.teacherLoginWait.changes.some(r => r.file === file) || audit.teacherAccountsChanges.some(r => r.file === file))).sort();"
+            ]
+          },
+          {
+            "oldLine": 47,
+            "newLine": 49,
+            "before": [
+              "    assert.deepEqual(addedSince(BASE), [...ADDED, ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33()].sort(), 'ملف مضاف منذ الأساس غير مسجَّل');"
+            ],
+            "after": [
+              "    assert.deepEqual(addedSince(BASE), [...ADDED, ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33(), ...added34()].sort(), 'ملف مضاف منذ الأساس غير مسجَّل');"
+            ]
+          },
+          {
+            "oldLine": 126,
+            "newLine": 128,
+            "before": [
+              "    assert.deepEqual(addedSince(BASE24), [...added, ...added25, ...added26, ...added27(), ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33()].sort(), 'ملف مضاف منذ الأساس خارج الفئات 24–29');"
+            ],
+            "after": [
+              "    assert.deepEqual(addedSince(BASE24), [...added, ...added25, ...added26, ...added27(), ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33(), ...added34()].sort(), 'ملف مضاف منذ الأساس خارج الفئات 24–29');"
+            ]
+          },
+          {
+            "oldLine": 158,
+            "newLine": 160,
+            "before": [
+              "    assert.deepEqual(addedSince(BASE25), [...added, ...added26, ...added27(), ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33()].sort(), 'الملفات المضافة منذ 82415c9');"
+            ],
+            "after": [
+              "    assert.deepEqual(addedSince(BASE25), [...added, ...added26, ...added27(), ...added28(), ...added29(), ...added30(), ...added31(), ...added32(), ...added33(), ...added34()].sort(), 'الملفات المضافة منذ 82415c9');"
+            ]
+          },
+          {
+            "oldLine": 264,
+            "newLine": 266,
+            "before": [
+              "        const before29 = beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file);"
+            ],
+            "after": [
+              "        const before29 = beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), r.file);"
+            ]
+          },
+          {
+            "oldLine": 268,
+            "newLine": 270,
+            "before": [
+              "    for (const r of row.writerFiles) assert.equal(sha(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file)), r.sha256, r.file);",
+              "    for (const r of row.addedFiles) assert.equal(sha(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file)), r.sha256, r.file);"
+            ],
+            "after": [
+              "    for (const r of row.writerFiles) assert.equal(sha(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), r.file)), r.sha256, r.file);",
+              "    for (const r of row.addedFiles) assert.equal(sha(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), r.file)), r.sha256, r.file);"
+            ]
+          },
+          {
+            "oldLine": 280,
+            "newLine": 282,
+            "before": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.tvIshaIqama.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ],
+            "after": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.tvIshaIqama.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.teacherLoginWait.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ]
+          },
+          {
+            "oldLine": 282,
+            "newLine": 284,
+            "before": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(file => !added30().includes(file) && !added31().includes(file) && !added32().includes(file) && !added33().includes(file)), 'category 29 added inventory');"
+            ],
+            "after": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(file => !added30().includes(file) && !added31().includes(file) && !added32().includes(file) && !added33().includes(file) && !added34().includes(file)), 'category 29 added inventory');"
+            ]
+          },
+          {
+            "oldLine": 286,
+            "newLine": 288,
+            "before": [
+              "        assert.equal(r.sha256, sha(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), original, r.file);"
+            ],
+            "after": [
+              "        assert.equal(r.sha256, sha(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), r.file), original, r.file);"
+            ]
+          },
+          {
+            "oldLine": 298,
+            "newLine": 300,
+            "before": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.teacherToastColor.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.weekMessagesLastSchoolWeek.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ],
+            "after": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.teacherToastColor.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.weekMessagesLastSchoolWeek.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.teacherLoginWait.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ]
+          },
+          {
+            "oldLine": 300,
+            "newLine": 302,
+            "before": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added31().includes(f) && !added32().includes(f) && !added33().includes(f)));"
+            ],
+            "after": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added31().includes(f) && !added32().includes(f) && !added33().includes(f) && !added34().includes(f)));"
+            ]
+          },
+          {
+            "oldLine": 304,
+            "newLine": 306,
+            "before": [
+              "        assert.equal(r.sha256, sha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), r.file), original, r.file);"
+            ],
+            "after": [
+              "        assert.equal(r.sha256, sha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), r.file), original, r.file);"
+            ]
+          },
+          {
+            "oldLine": 307,
+            "newLine": 309,
+            "before": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file)), r.file);"
+            ],
+            "after": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file)), r.file);"
+            ]
+          },
+          {
+            "oldLine": 316,
+            "newLine": 318,
+            "before": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.weekMessagesLastSchoolWeek.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ],
+            "after": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.weekMessagesLastSchoolWeek.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.teacherLoginWait.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ]
+          },
+          {
+            "oldLine": 318,
+            "newLine": 320,
+            "before": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added32().includes(f) && !added33().includes(f)));"
+            ],
+            "after": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added32().includes(f) && !added33().includes(f) && !added34().includes(f)));"
+            ]
+          },
+          {
+            "oldLine": 322,
+            "newLine": 324,
+            "before": [
+              "        assert.equal(r.sha256, sha(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), r.file), original, r.file);"
+            ],
+            "after": [
+              "        assert.equal(r.sha256, sha(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), r.file), original, r.file);"
+            ]
+          },
+          {
+            "oldLine": 325,
+            "newLine": 327,
+            "before": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file)), r.file);"
+            ],
+            "after": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file)), r.file);"
+            ]
+          },
+          {
+            "oldLine": 334,
+            "newLine": 336,
+            "before": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ],
+            "after": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.parentMessageText.changes.some(r => r.file === file && !row.changes.some(old => old.file === file)) && !audit.teacherLoginWait.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();"
+            ]
+          },
+          {
+            "oldLine": 336,
+            "newLine": 338,
+            "before": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added33().includes(f)));"
+            ],
+            "after": [
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added33().includes(f) && !added34().includes(f)));"
+            ]
+          },
+          {
+            "oldLine": 340,
+            "newLine": 342,
+            "before": [
+              "        assert.equal(r.sha256, sha(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file)), r.file);",
+              "        assert.equal(beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file), r.file), original, r.file);"
+            ],
+            "after": [
+              "        assert.equal(r.sha256, sha(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file)), r.file);",
+              "        assert.equal(beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), r.file), original, r.file);"
+            ]
+          },
+          {
+            "oldLine": 343,
+            "newLine": 345,
+            "before": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/message-text-audit.cjs').beforeParentMessageText(rawCurrent(r.file), r.file)), r.file);"
+            ],
+            "after": [
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file)), r.file);"
+            ]
+          },
+          {
+            "oldLine": 352,
+            "newLine": 354,
+            "before": [],
+            "after": [
+              "    const changed = filesSince(row.baseline).filter(file => file !== 'tests/rules/design-expectation-audit.json' && existsAt(row.baseline, file) && !audit.teacherLoginWait.changes.some(r => r.file === file && !row.changes.some(old => old.file === file))).sort();",
+              "    assert.deepEqual(row.changes.map(r => r.file).sort(), changed);",
+              "    assert.deepEqual(row.addedFiles.map(r => r.file).sort(), addedSince(row.baseline).filter(f => !added34().includes(f)));",
+              "    for (const r of row.changes) {",
+              "        const original = cp.execFileSync('git', ['show', row.baseline + ':' + r.file], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).replaceAll('\\r\\n', '\\n');",
+              "        assert.equal(r.beforeSha256, sha(original), r.file);",
+              "        assert.equal(r.sha256, sha(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file)), r.file);",
+              "        assert.equal(beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file), r.file), original, r.file);",
+              "    }",
+              "    for (const r of row.addedFiles) assert.equal(r.sha256, sha(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(rawCurrent(r.file), r.file)), r.file);",
+              "});",
+              "",
+              "test('category 34: every changed line and added file is registered and reverses to 154ca69', () => {",
+              "    const audit = require('./rules/design-expectation-audit.json'), row = audit.teacherLoginWait;",
+              "    const { beforeTeacherLoginWait } = require('./helpers/teacher-login-wait-audit.cjs');",
+              "    assert.equal(row.category, 34);",
+              "    assert.equal(row.reason, audit.categories['34']);",
+              "    assert.equal(row.baseline, '154ca69');",
+              "    assert.deepEqual(row.reverseChain.slice(0, 2), ['teacherLoginWait', 'parentMessageText']);"
+            ]
+          },
+          {
+            "oldLine": 359,
+            "newLine": 380,
+            "before": [
+              "        assert.equal(beforeParentMessageText(rawCurrent(r.file), r.file), original, r.file);"
+            ],
+            "after": [
+              "        assert.equal(beforeTeacherLoginWait(rawCurrent(r.file), r.file), original, r.file);"
+            ]
+          }
+        ]
+      },
+      {
+        "file": "tests/tv-isha-iqama-local.test.cjs",
+        "category": 34,
+        "reason": "بطاقة ط: دخول المعلم بالرابط بصندوق انتظار ورسائل متدرجة ومهلة 15 ث ومحاولة ثانية وزر إعادة المحاولة وتفريق نص الخطأ، بلا تغيير في رفض رابط معلم آخر",
+        "beforeSha256": "27995db1147d8308f8cb4b5bd2a071c8986418ef244113619fb67dc23365cbce",
+        "sha256": "13102c0b6e62f76c585c61c6879510f07d5265c37514159d19f41e9ec50816eb",
+        "hunks": [
+          {
+            "oldLine": 299,
+            "newLine": 299,
+            "before": [
+              "    const sha = file => crypto.createHash('sha256').update(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\\r\\n', '\\n'), file), file), file)).digest('hex');"
+            ],
+            "after": [
+              "    const sha = file => crypto.createHash('sha256').update(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\\r\\n', '\\n'), file), file), file), file)).digest('hex');"
+            ]
+          }
+        ]
+      }
+    ],
+    "reverseChain": [
+      "teacherLoginWait",
+      "parentMessageText",
+      "weekMessagesLastSchoolWeek",
+      "teacherToastColor",
+      "tvIshaIqama",
+      "teacherOffline",
+      "teacherAccountsR4"
+    ],
+    "addedFiles": [
+      {
+        "file": "tests/helpers/teacher-login-wait-audit.cjs",
+        "sha256": "124845def11298c408aa1b9e9b07ec1c0cd497dfa578f9b161a0d88f15619f74"
+      },
+      {
+        "file": "tests/teacher-login-wait-local.test.cjs",
+        "sha256": "5f294457bcb82331b7057670cf213f9e44587f9f86599a625c3a2bc6195e3626"
       }
     ]
   }
