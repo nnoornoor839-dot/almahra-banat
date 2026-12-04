@@ -324,8 +324,10 @@ test('prayer periods equal adhan directly, with inclusive start/exclusive minute
 });
 test('TV page has only two local scripts, no storage/cloud/external resources or HTML injection, and all constrained production code stays untouched', () => {
     const page = fs.readFileSync(path.join(root, 'tv.html'), 'utf8'), js = fs.readFileSync(path.join(root, 'tv.js'), 'utf8');
-    assert.deepEqual([...page.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), ['vendor/adhan-4.4.3.umd.js', 'tv.js']);
-    assert.doesNotMatch(page + js, /localStorage|firebase|https?:|innerHTML|insertAdjacentHTML|document\.write/);
+    // بطاقة إعلان الفرسان (2026-12-04): سكربت محلي ثالث للعرض وحده (tv-reveal.js) قبل tv.js؛ ويُفحص هو وأنماطه بالمحظورات نفسها.
+    assert.deepEqual([...page.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), ['vendor/adhan-4.4.3.umd.js', 'tv-reveal.js', 'tv.js']);
+    const reveal = fs.readFileSync(path.join(root, 'tv-reveal.js'), 'utf8') + fs.readFileSync(path.join(root, 'tv-reveal.css'), 'utf8');
+    assert.doesNotMatch(page + js + reveal, /localStorage|firebase|https?:|innerHTML|insertAdjacentHTML|document\.write/);
     assert.match(js, /textContent = event\.name/); assert.match(js, /requestFullscreen/); assert.match(js, /visibilitychange/);
     for (const name of ['commitGeneralStudentPatch', 'buildEntryPatch']) assert.equal(source(name), source(name, base).replaceAll('\r\n', '\n'));
     assert.match(source('saveGeneralQuickEntry'), /if \(!missed && calculation.total > 0\) sendGeneralTvCelebration/);

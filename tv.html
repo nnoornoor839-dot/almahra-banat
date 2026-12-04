@@ -157,6 +157,7 @@ svg { width:1em; height:1em; fill:currentColor; flex-shrink:0; }
 .prayer strong { white-space:nowrap; }
 .confetti { clip-path:polygon(0 0,100% 0,100% 100%,1760px 100%,1760px 150px,160px 150px,160px 100%,0 100%); }
 </style>
+    <link rel="stylesheet" href="tv-reveal.css">
 </head>
 <body>
 
@@ -186,10 +187,20 @@ svg { width:1em; height:1em; fill:currentColor; flex-shrink:0; }
         <p class="cele-prep" id="celePrep" hidden></p>
         <div class="cele-meta num"><div id="celeTotal"></div><div id="celeRank"></div></div>
     </section>
+    <!-- إعلان فرسان الأسبوع و«ترقبوا»: مشاهد تُبنى في tv-reveal.js؛ بلا أي زر أو شريط. -->
+    <section id="reveal" hidden>
+        <div id="revealStage" aria-live="polite">
+            <div class="vignette"></div>
+            <img id="revealLogo" src="assets/brand/afdalkom-logo-vertical-white.png" alt="أفضلكم لتعليم القرآن الكريم وعلومه">
+            <div id="revealWeekDate" class="num"></div>
+            <span id="revealMeasure"></span><div id="revealMeasureBlock"></div>
+        </div>
+    </section>
     <section id="prayer" class="overlay prayer" hidden><div class="prayer-icon"><svg aria-hidden="true"><use href="#icon-mosque"></use></svg></div><strong id="prayerText"></strong></section>
     <button class="tv-full" id="fullscreen" type="button"><svg aria-hidden="true"><use href="#icon-expand"></use></svg>ملء الشاشة</button>
 </div>
     <script src="vendor/adhan-4.4.3.umd.js"></script>
+    <script src="tv-reveal.js"></script>
     <script src="tv.js"></script>
 </body>
 </html>

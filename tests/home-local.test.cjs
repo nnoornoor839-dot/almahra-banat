@@ -443,7 +443,8 @@ function settingsHarness() {
         showToast: message => { h.state.error = message; },
         commitProgramSettings: async commit => { h.state.writes.push(copy(commit.settings)); } });
     h.run('let generalSettingsHalaqaBaseline = null;');
-    h.install('readKnightsPerHalaqa', 'saveProgramSettings', 'generalSettingRow', 'collectGeneralSettingRows');
+    // بطاقة إعلان الفرسان: الحفظ يقرأ إعداداته أيضاً (خانات غير مرسومة ⇒ لا مفتاح يُكتب).
+    h.install('readKnightsPerHalaqa', 'saveProgramSettings', 'generalSettingRow', 'collectGeneralSettingRows', 'readGeneralTvReveal');
     for (const circle of h.state.settings.halaqas) h.element('psKnights_' + circle.id).value = '1';
     // صفوف النموذج تُختبر منفردة أدناه؛ هنا نختبر طريق الحفظ الحالي.
     h.ctx.collectGeneralSettingRows = kind => h.state.settings[kind === 'stage' ? 'stages' : 'teachers'];

@@ -624,6 +624,17 @@ window.almahraPrograms = {
             }
         } };
     }),
+    // إعلان فرسان الأسبوع على الشاشة: علامة «أُعلن» لفترة أسبوع (المفتاح weekStart|period) بطابع الخادم، تُكتب عند بلوغ الختام.
+    // خريطة مستقلة revealedWeeks بمسار حقل (updateDoc): لا تمسّ سجل الفرسان ولا القفل ولا التجميد، ولا تُمسح.
+    markKnightsRevealed: async (programId, seasonId, key) => {
+        if (programId !== 'general' || !seasonId || !/^\d{4}-\d{2}-\d{2}\|(asr|maghrib)$/.test(key)) return { success: false, error: 'لا يوجد موسم عام نشط' };
+        try {
+            await updateDoc(doc(db, PROGRAMS, programId, SEASONS, seasonId), { ['revealedWeeks.' + key]: serverTimestamp() });
+            return { success: true };
+        } catch (err) {
+            return { success: false, error: err.message };
+        }
+    },
 
     PROGRAM_DEFS,
 

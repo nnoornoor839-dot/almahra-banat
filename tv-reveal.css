@@ -1,0 +1,154 @@
+/* إعلان فرسان الأسبوع على شاشة التلفاز: أنماط النموذج المغلق (knights-reveal-mockup-2026-12-03/reveal.html، الجولة 11) منقولة كما هي،
+   محصورة في القسم #reveal وحده. حُذف منها: شريط المشرف التجريبي، وتبديل الخط التجريبي، وتحجيم الإطار (الشاشة تحجّم #tv كله).
+   خط الهوية (IBM Plex Sans Arabic) يُحمَّل من tv-reveal.js عند أول عرض للإعلان، ولهذا القسم وحده.
+   الهوية: نظام «أفضلكم» (ثيم على الأخضر) + أخضر شاشة التلفاز الأعمق للعمق فقط. */
+#reveal {
+  --green-900:#125c2f; --green-600:#259046; --gold-500:#c9b14b; --gold-300:#d6c36c; --white:#ffffff;
+  --muted:#cfe3d6; --line:#2e7a4a; --raised:#1b6a3a;
+  --deep:#0b3320; --deepest:#072414;            /* أخضر شاشة التلفاز الحالية: للعمق فقط */
+  --font:'Plex Arabic', Tahoma, sans-serif;
+  --ease-out:cubic-bezier(.22,1,.36,1); --ease-in:cubic-bezier(.4,0,1,1);
+  position:absolute; left:0; top:0; width:1920px; height:1080px; z-index:5; overflow:hidden;
+  background:var(--deepest); font-family:var(--font); color:var(--white); cursor:none;
+}
+#reveal *, #reveal *::before, #reveal *::after { box-sizing:border-box; }
+#reveal .num { font-variant-numeric:tabular-nums; }
+
+#revealStage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden;
+  background:
+    radial-gradient(1500px 820px at 50% -10%, rgba(37,144,70,.26), rgba(37,144,70,0) 70%),
+    linear-gradient(90deg, var(--deepest) 0%, var(--deep) 24%, #0e3f25 50%, var(--deep) 76%, var(--deepest) 100%); }
+#revealStage .vignette { position:absolute; inset:0; pointer-events:none; z-index:1;
+  background:radial-gradient(ellipse 75% 80% at 50% 50%, rgba(7,36,20,0) 55%, rgba(7,36,20,.75) 100%); }
+#reveal .scene { position:absolute; inset:0; z-index:2; }
+
+/* الشعار: أعلى اليمين، 206px، داخل الهامش الآمن. بلا ظل ولا توهج. */
+#revealLogo { position:absolute; right:96px; top:54px; height:206px; width:auto; z-index:20; opacity:0; transition:opacity .5s linear; }
+#revealLogo.on { opacity:1; }
+#revealWeekDate { position:absolute; left:96px; top:58px; z-index:20; font-size:36px; font-weight:500; line-height:1.3; color:var(--muted);
+  opacity:0; transition:opacity .4s var(--ease-out); white-space:nowrap; }
+#revealWeekDate.on { opacity:1; }
+
+#reveal .abs { position:absolute; }
+#reveal .w { display:inline-block; white-space:nowrap; }
+#reveal .center { text-align:center; }
+
+/* البانر الرسمي (منسوخ كما هو) والنص فوقه */
+#reveal .banner { position:absolute; }
+#reveal .banner img { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#reveal .banner .btxt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; line-height:1.2; color:var(--white); white-space:nowrap; padding-bottom:4px;
+  text-shadow:0 0 16px rgba(18,92,47,.85), 0 0 3px rgba(18,92,47,.6); } /* يرفع التباين حيث يفتح التدرج (green-600) */
+
+#reveal .teacher { font-size:40px; font-weight:500; line-height:1.3; color:var(--muted); white-space:nowrap; }
+
+/* بطاقات المرشحين */
+#reveal .card-fill { position:absolute; inset:0; border-radius:24px; background:var(--green-900);
+  box-shadow:inset 0 0 0 2px var(--line), inset 0 2px 0 2px rgba(255,255,255,.05), 0 24px 60px rgba(7,36,20,.65); }
+#reveal .cname { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 32px; }
+#reveal .cname > div, #reveal .nm { font-weight:700; line-height:1.3; text-align:center; text-wrap:balance; }
+
+/* الإطار الذهبي: حلقة رفيعة بفراغ عن البطاقة (أسلوب أشكال الهوية) */
+#reveal .ring { position:absolute; border-radius:34px; padding:3px; overflow:hidden;
+  background:linear-gradient(90deg, var(--gold-300), var(--gold-500));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+#reveal .ring .gl { position:absolute; top:0; bottom:0; width:340px; left:0;
+  background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85) 50%, rgba(255,255,255,0)); }
+
+#reveal .halo { position:absolute; border-radius:50%; pointer-events:none; }
+#reveal .halo.gold { background:radial-gradient(ellipse at center, rgba(201,177,75,.20) 0%, rgba(201,177,75,.07) 40%, rgba(201,177,75,0) 70%); }
+#reveal .halo.green { background:radial-gradient(ellipse at center, rgba(37,144,70,.40) 0%, rgba(37,144,70,.12) 45%, rgba(37,144,70,0) 70%); }
+
+/* العدّ والنقاط على النجمة الثمانية الرسمية (الخضراء بإطار ذهبي) */
+#reveal .star { position:absolute; }
+#reveal .star img { position:absolute; inset:0; width:100%; height:100%; }
+#reveal .star .val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--white); line-height:1;
+  text-shadow:0 0 18px rgba(18,92,47,.95), 0 0 4px rgba(18,92,47,.9); }
+#reveal .cdn { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:210px; font-weight:700; line-height:1; padding-bottom:14px;
+  text-shadow:0 0 24px rgba(18,92,47,.95), 0 0 6px rgba(18,92,47,.9); }
+#reveal .plabel { font-size:36px; font-weight:500; line-height:1.3; color:var(--gold-300); white-space:nowrap; }
+
+/* بطاقة الفارس */
+#reveal .kdays { font-size:40px; font-weight:500; line-height:1.3; color:var(--muted); white-space:nowrap; }
+#reveal .olabel { font-size:36px; font-weight:500; line-height:1.3; color:var(--gold-300); white-space:nowrap; }
+
+/* الشريحة الثابتة والافتتاح والختام */
+#reveal .headline { font-size:96px; font-weight:700; line-height:1.3; white-space:nowrap; }
+#reveal .capgold { font-size:60px; font-weight:700; line-height:1.4; color:var(--gold-300); white-space:nowrap; }
+#reveal .sub { font-size:40px; font-weight:500; line-height:1.3; color:var(--muted); white-space:nowrap; }
+#reveal .fhal { font-size:40px; font-weight:500; line-height:1.3; color:var(--gold-300); white-space:nowrap; }
+#reveal canvas.rv-confetti { position:absolute; inset:0; width:1920px; height:1080px; pointer-events:none; }
+
+#revealMeasure { position:absolute; left:-99999px; top:0; visibility:hidden; white-space:nowrap; font-weight:700; }
+#revealMeasureBlock { position:absolute; left:-99999px; top:0; visibility:hidden; font-weight:700; line-height:1.3; text-wrap:balance; text-align:center; }
+
+/* ---------- الجولة الثانية ---------- */
+#reveal .pattern { position:absolute; overflow:hidden; pointer-events:none; }
+#reveal .pattern-in { position:absolute; inset:-240px; opacity:.12; background:url('assets/shapes/pattern-diamonds.svg') 0 0 / 240px 240px repeat; }
+#reveal .beam { position:absolute; pointer-events:none;
+  background:radial-gradient(ellipse 34% 100% at 50% 0%, rgba(214,195,108,.15) 0%, rgba(214,195,108,.07) 45%, rgba(214,195,108,0) 80%); }
+#reveal canvas.motes { position:absolute; inset:0; width:1920px; height:1080px; pointer-events:none; }
+#reveal .dimmer { position:absolute; inset:0; background:rgba(7,36,20,.82); pointer-events:none; }
+#reveal .lit-glow { position:absolute; inset:-4px; border-radius:30px; box-shadow:0 0 90px 22px rgba(201,177,75,.42), 0 0 30px 4px rgba(214,195,108,.35); }
+#reveal .lit-fill { position:absolute; inset:0; border-radius:24px;
+  background:radial-gradient(ellipse 85% 75% at 50% 30%, rgba(214,195,108,.16), rgba(214,195,108,0) 70%), var(--raised); }
+#reveal .cd-ring { border-radius:50%; border:3px solid var(--gold-500); box-shadow:0 0 24px rgba(201,177,75,.45), inset 0 0 24px rgba(201,177,75,.25); }
+#reveal .klabel { font-size:44px; font-weight:700; line-height:1.3; color:var(--gold-300); white-space:nowrap; }
+#reveal .hlabel { font-size:72px; font-weight:700; line-height:1.35; color:var(--gold-300); white-space:nowrap; }
+#reveal .nm.big { line-height:1.25; }
+#reveal .nm.hero { line-height:1.22; text-shadow:0 0 40px rgba(7,36,20,.9); }
+
+/* ---------- الجولة الثالثة ---------- */
+#reveal .ring.heavy { position:absolute; inset:-21px; padding:10px; border-radius:44px; background:var(--gold-500); }
+#reveal .lit-glow { box-shadow:0 0 48px 6px rgba(214,195,108,.45), 0 0 90px 20px rgba(201,177,75,.25); }
+#reveal .lit-fill { background:#228742; }
+#reveal .cone-wrap { position:absolute; pointer-events:none; filter:blur(14px); }
+#reveal .cone { position:absolute; inset:0; background:linear-gradient(180deg, rgba(214,195,108,.10), rgba(214,195,108,.07) 70%, rgba(214,195,108,.04)); }
+#reveal .bloom { position:absolute; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle closest-side, rgba(214,195,108,.88) 0%, rgba(214,195,108,.55) 22%, rgba(214,195,108,.2) 55%, rgba(214,195,108,0) 100%); }
+#reveal .rays { position:absolute; pointer-events:none;
+  -webkit-mask:radial-gradient(circle closest-side, transparent 0, #000 14%, #000 45%, transparent 100%); mask:radial-gradient(circle closest-side, transparent 0, #000 14%, #000 45%, transparent 100%); }
+#reveal .rays-in { position:absolute; inset:0; border-radius:50%; background:repeating-conic-gradient(from 0deg, rgba(214,195,108,.11) 0deg 6deg, rgba(214,195,108,0) 9deg 27deg, rgba(214,195,108,.11) 30deg); }
+#reveal .rays-in.gold { background:repeating-conic-gradient(from 0deg, rgba(214,195,108,.62) 0deg 3.5deg, rgba(214,195,108,0) 7deg 26.5deg, rgba(214,195,108,.62) 30deg); }
+#reveal .wave { position:absolute; border-radius:50%; border:6px solid var(--gold-300); pointer-events:none; box-shadow:0 0 18px rgba(214,195,108,.5), inset 0 0 18px rgba(214,195,108,.35); }
+#reveal .hsub { font-size:52px; font-weight:500; line-height:1.3; color:var(--muted); white-space:nowrap; }
+#reveal .fteacher { font-size:36px; font-weight:500; line-height:1.3; color:var(--muted); text-wrap:balance; }
+
+/* ---------- الجولة الرابعة ---------- */
+#reveal .card-fill { box-shadow:inset 0 0 0 2px var(--line), inset 0 2px 0 2px rgba(255,255,255,.05), 0 28px 60px rgba(7,36,20,.85), 0 8px 18px rgba(7,36,20,.6); }
+#reveal .card-mat { position:absolute; inset:0; border-radius:24px; pointer-events:none; }
+#reveal .card-frame { position:absolute; inset:12px; border-radius:16px; border:2px solid rgba(201,177,75,.55); }
+#reveal .card-gleam { position:absolute; inset:0; border-radius:24px; background:linear-gradient(180deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.02) 30%, rgba(255,255,255,0) 45%); }
+#reveal .clabel { position:absolute; left:0; right:0; top:22px; text-align:center; font-size:36px; font-weight:500; line-height:1.3; color:var(--gold-300);
+  text-shadow:0 0 10px rgba(18,92,47,.95), 0 0 3px rgba(18,92,47,.9); }
+#reveal .cname { top:0; }
+
+/* ---------- الجولة الخامسة ---------- */
+#reveal .clabel.white { color:#ffffff; text-shadow:0 0 10px rgba(18,92,47,.9); }
+#reveal .cname > .cand-name { max-width:100%; }
+
+/* ---------- الجولة السادسة ---------- */
+/* م2: النجمة الثمانية الرسمية بدل الدرع؛ «؟» بيضاء في وسط نجمة «ترقبوا» */
+#reveal .star8 { position:absolute; display:block; }
+#reveal .qmark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:150px; font-weight:700; line-height:1; color:var(--white);
+  text-shadow:0 0 22px rgba(18,92,47,.95), 0 0 5px rgba(18,92,47,.9); }
+
+/* ---------- الجولة السابعة: شريط الداعمين (paper فاتح، إطار ذهبي رفيع بفراغ، بلا أي مؤثر على الشعارات) ---------- */
+#reveal .sp-row { position:absolute; display:flex; justify-content:center; pointer-events:none; }
+#reveal .sp-wrap { padding:5px; border:2px solid var(--gold-500); border-radius:31px; }
+#reveal .sp-wrap.flat { padding:0; border:0; border-radius:24px; }
+#reveal .sp-wrap.flat .sp-bar { border:2px solid var(--gold-500); box-shadow:0 4px 12px rgba(7,36,20,.25); }
+#reveal .sp-label.soft { font-weight:500; color:#55605a; }
+#reveal .sp-bar { display:flex; align-items:center; background:#f7f8f9; border-radius:24px; box-shadow:0 6px 16px rgba(7,36,20,.3); }
+#reveal .sp-label { font-weight:700; color:var(--green-900); line-height:1.3; white-space:nowrap; }
+#reveal .sp-item { display:flex; align-items:center; flex:none; }
+#reveal .sp-logo { display:block; }
+#reveal .sp-name { font-weight:700; color:var(--green-900); line-height:1.3; white-space:nowrap; }
+#reveal .sp-div { width:2px; background:var(--gold-500); flex:none; }
+/* الجولة التاسعة (ق3): لوحة الجائزة في الوقوف — مادة الشريط نفسها (paper بحدّ ذهبي 2)، شعار داعم قسيمة الفارس وحده كبيراً */
+#reveal .aw-row { position:absolute; left:0; width:1920px; display:flex; justify-content:center; pointer-events:none; }
+#reveal .aw-plaque { position:relative; flex:none; display:flex; align-items:center; justify-content:center; background:#f7f8f9; border:2px solid var(--gold-500); border-radius:24px; box-shadow:0 4px 12px rgba(7,36,20,.25); }
+#reveal .aw-label { font-weight:700; color:var(--green-900); line-height:1.25; white-space:pre; text-align:center; flex:none; }
+#reveal .aw-label.soft { font-weight:500; color:#55605a; }
+#reveal .aw-div { width:2px; background:var(--gold-500); flex:none; }
+#reveal .aw-logo { display:block; flex:none; }
+#reveal .aw-name { font-weight:700; color:var(--green-900); line-height:1.3; white-space:nowrap; flex:none; }

@@ -36,6 +36,11 @@ function makeSlides(snapshot, period) {
     for (let page = 1; page <= pages; page++) slides.push({ kind: 'board',
         title: '🏆 لوحة النقاط — ' + stage.name, page, pages, items: board.slice((page - 1) * 20, page * 20) });
     for (const [kind, title] of [['dayKnights', '⭐ فارس اليوم (مؤقت حتى الحسم)'], ['weekKnights', 'فرسان الحلقات للأسبوع الماضي']]) {
+        // إعلان الفرسان معلّق لهذه الفترة: «ترقبوا» مكان شريحة الفرسان، بلا أي اسم، حتى تُكتب علامة «أُعلن».
+        if (kind === 'weekKnights' && stage.revealPending) {
+            slides.push({ kind: 'revealTeaser', title: 'ترقبوا فرسان الأسبوع', stageName: stage.revealPending.stageName, weekLabel: stage.revealPending.weekLabel });
+            continue;
+        }
         const items = (stage[kind] || []).filter(item => item.names?.length || kind === 'weekKnights' && item.status);
         if (items.length) slides.push({ kind, title, items });
     }
@@ -46,10 +51,59 @@ function makeSlides(snapshot, period) {
     return slides;
 }
 
-function createTvState({ now = Date.now, schedule = setTimeout, unschedule = clearTimeout, changed = () => {} } = {}) {
+// مفاتيح إعلان الفرسان (قلم العروض يرسل المسافة والأسهم وPageDown/PageUp): «التالي» أو منع بلا أثر؛ لا شيء والتركيز في حقل.
+function revealKeyAction(key, target) {
+    if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '') || target.isContentEditable)) return null;
+    if (target && target.tagName === 'BUTTON' && (key === ' ' || key === 'Enter')) return null;
+    if (key === ' ' || key === 'PageDown' || /^Arrow/.test(key || '')) return 'next';
+    if (key === 'PageUp') return 'block';
+    return null;
+}
+
+function createTvState({ now = Date.now, schedule = setTimeout, unschedule = clearTimeout, changed = () => {}, post = () => {} } = {}) {
     let snapshot = null, current = null, timer = null, prayer = null, lastMessage = now();
     let slides = [], slide = 0, period = 'asr', date = null;
     const queue = [], seen = new Set();
+    // إعلان الفرسان: المشهد الحالي ولحظة بدئه؛ المؤقتات (الافتتاح 30 ث، مدة الوقوف) هنا على الشاشة نفسها.
+    let reveal = null, revealTimer = null;
+    const plan = () => typeof TvRevealPlan !== 'undefined' ? TvRevealPlan : require('./tv-reveal.js');
+    function stopReveal() {
+        if (revealTimer !== null) unschedule(revealTimer);
+        revealTimer = null; reveal = null;
+    }
+    function revealGo(index) {
+        if (revealTimer !== null) unschedule(revealTimer);
+        revealTimer = null;
+        const scene = plan().sceneNames(reveal.payload)[index];
+        // at: هوية المشهد ولحظة طلبه؛ from: أساس عدّ الوقوف ومؤقته، يُنقل إلى بدء الصورة الفعلي (revealShown) إن تأخر أول إطار.
+        reveal = { ...reveal, index, scene, at: now() };
+        reveal.from = reveal.at;
+        if (scene === 'finale' && !reveal.done) {
+            reveal.done = true;
+            post({ type: 'revealDone', id: reveal.id, weekStart: reveal.payload.weekStart, period: reveal.payload.period });
+        }
+        armReveal();
+    }
+    function armReveal() {
+        if (revealTimer !== null) unschedule(revealTimer);
+        revealTimer = null;
+        const after = plan().autoAfter(reveal.payload, reveal.scene);
+        if (after !== null) {
+            const { id, at } = reveal;
+            revealTimer = schedule(() => {
+                // مؤقت قديم لا ينقل مشهداً بدأ بعده (إعادة الحلقة أو «التالي»).
+                if (reveal?.id !== id || reveal.at !== at) return;
+                revealTimer = null; revealGo(reveal.index + 1); changed();
+            }, Math.max(0, after - (now() - reveal.from)));
+        }
+    }
+    function revealNext() {
+        if (!reveal) return;
+        if (reveal.scene === 'finale') { stopReveal(); return; }   // الختام يبقى حتى ينهيه المشرف
+        if (now() - reveal.from < plan().holdFrom(reveal.payload, reveal.scene)) return;   // أثناء الحركة يُتجاهل
+        revealGo(reveal.index + 1);
+    }
+    function revealReplay() { if (reveal && /^h\d+$/.test(reveal.scene)) revealGo(reveal.index); }
     function stopCurrent() {
         if (timer !== null) unschedule(timer);
         timer = null; current = null;
@@ -65,11 +119,11 @@ function createTvState({ now = Date.now, schedule = setTimeout, unschedule = cle
         }, 7000);
     }
     function clear() {
-        snapshot = null; slides = []; slide = 0; queue.length = 0; stopCurrent();
+        snapshot = null; slides = []; slide = 0; queue.length = 0; stopCurrent(); stopReveal();
     }
     return {
         receive(message) {
-            if (!message || !['snapshot', 'celebrate', 'cancel', 'clear', 'bye'].includes(message.type)) return;
+            if (!message || !['snapshot', 'celebrate', 'cancel', 'clear', 'bye', 'revealStart', 'revealNext', 'revealReplay', 'revealEnd'].includes(message.type)) return;
             lastMessage = now();
             if (message.type === 'clear' || message.type === 'bye') clear();
             if (message.type === 'snapshot') {
@@ -77,7 +131,7 @@ function createTvState({ now = Date.now, schedule = setTimeout, unschedule = cle
             }
             if (message.type === 'celebrate' && message.id && !seen.has(message.id)) {
                 seen.add(message.id);
-                if (!prayer && snapshot && message.period === period && queue.length < 3) { queue.push(message); next(); }
+                if (!prayer && !reveal && snapshot && message.period === period && queue.length < 3) { queue.push(message); next(); }
             }
             if (message.type === 'cancel') {
                 seen.add(message.id);
@@ -85,28 +139,46 @@ function createTvState({ now = Date.now, schedule = setTimeout, unschedule = cle
                 if (index >= 0) queue.splice(index, 1);
                 if (current?.id === message.id) { stopCurrent(); next(); }
             }
+            // الصلاة أولاً؛ وإعلان فترة أخرى لا يبدأ هنا. البدء يوقف الاحتفال والدوران.
+            if (message.type === 'revealStart' && !prayer && message.id && message.period === period && message.halaqas?.length) {
+                queue.length = 0; stopCurrent(); stopReveal();
+                reveal = { id: message.id, payload: message, done: false }; revealGo(0);
+            }
+            if (reveal && message.id === reveal.id) {
+                if (message.type === 'revealNext') revealNext();
+                if (message.type === 'revealReplay') revealReplay();
+                if (message.type === 'revealEnd') stopReveal();
+            }
             changed();
         },
         setPeriod(nextPeriod, nextDate) {
             if (nextPeriod === period && nextDate === date) return;
             period = nextPeriod; date = nextDate;
-            queue.length = 0; stopCurrent();
+            queue.length = 0; stopCurrent(); stopReveal();
             slides = makeSlides(snapshot, period); slide = 0;
             changed();
         },
         setPrayer(name) {
             if (name === prayer) return;
             prayer = name;
-            if (prayer) { queue.length = 0; stopCurrent(); }
+            if (prayer) { queue.length = 0; stopCurrent(); stopReveal(); }
             changed();
         },
         checkConnection() { if (now() - lastMessage >= 90000) { clear(); changed(); } },
-        advance() { if (!prayer && !current && slides.length) { slide = (slide + 1) % slides.length; changed(); } },
-        view() { return { snapshot, current, prayer, slides, slide, period, pending: queue.length }; }
+        advance() { if (!prayer && !current && !reveal && slides.length) { slide = (slide + 1) % slides.length; changed(); } },
+        revealNext() { revealNext(); changed(); },
+        revealReplay() { revealReplay(); changed(); },
+        // م1: المحرّك يبلّغ لحظة بدء صورة المشهد فعلاً (ساعة المشهد صفر)؛ إن تأخرت عن طلبه يُعدّ الوقوف ومؤقته منها، فلا يُقبل «التالي» قبل الوقوف المرئي.
+        revealShown(at, startedAt) {
+            if (!reveal || reveal.at !== at || !(startedAt > reveal.from)) return;
+            reveal.from = startedAt; armReveal();
+        },
+        view() { return { snapshot, current, prayer, slides, slide, period, pending: queue.length,
+            reveal: reveal && { id: reveal.id, payload: reveal.payload, scene: reveal.scene, index: reveal.index, at: reveal.at } }; }
     };
 }
 
-if (typeof module !== 'undefined') module.exports = { riyadhDate, prayerPeriods, activePrayer, boardPeriod, makeSlides, createTvState };
+if (typeof module !== 'undefined') module.exports = { riyadhDate, prayerPeriods, activePrayer, boardPeriod, makeSlides, createTvState, revealKeyAction };
 
 if (typeof document !== 'undefined') {
     // قرار المالك 6: أرقام لاتينية في شاشة البرنامج العام كلها.
@@ -183,11 +255,21 @@ if (typeof document !== 'undefined') {
     let renderedSnapshot = null, renderedPeriod = null, sections = [], celebrationId = null;
     function render() {
         const view = state.view();
-        const paused = !!view.prayer || !!view.current;
+        // إعلان الفرسان أو شريحة «ترقبوا» تأخذ الشاشة كلها (بلا زر)؛ الصلاة أولاً دائماً.
+        const teaser = !view.prayer && !view.current && !view.reveal && view.slides[view.slide]?.kind === 'revealTeaser' ? view.slides[view.slide] : null;
+        const revealing = !view.prayer && !!(view.reveal || teaser);
+        const paused = !!view.prayer || !!view.current || revealing;
         el('content').hidden = paused;
         el('prayer').hidden = !view.prayer;
-        el('celebration').hidden = !!view.prayer || !view.current;
-        el('fullscreen').hidden = !!document.fullscreenElement || !!view.prayer;
+        el('celebration').hidden = !!view.prayer || !view.current || revealing;
+        el('fullscreen').hidden = !!document.fullscreenElement || !!view.prayer || revealing;
+        el('reveal').hidden = !revealing;
+        el('reveal').setAttribute('data-scene', view.reveal ? view.reveal.scene : teaser ? 'waiting' : '');
+        if (typeof TvReveal !== 'undefined') {
+            if (view.reveal) { const at = view.reveal.at; TvReveal.scene(view.reveal.payload, view.reveal.scene, at, startedAt => state.revealShown(at, startedAt)); }
+            else if (teaser) TvReveal.teaser(teaser);
+            else TvReveal.hide();
+        }
         if (view.prayer) el('prayerText').textContent = 'حان وقت صلاة ' + view.prayer;
         if (view.current) {
             const event = view.current;
@@ -207,6 +289,13 @@ if (typeof document !== 'undefined') {
             renderedSnapshot = view.snapshot; renderedPeriod = view.period;
             el('slides').replaceChildren(); el('dots').replaceChildren(); sections = [];
             view.slides.forEach((slide, index) => {
+                if (slide.kind === 'revealTeaser') {
+                    // «ترقبوا» تُرسم في قسم الإعلان بملء الشاشة؛ هنا موضعها في ترتيب الدوران ونقاطه فقط.
+                    const section = node('section', 'slide'); section.setAttribute('aria-label', slide.title);
+                    el('slides').append(section); sections.push(section);
+                    const dot = node('span', 'dot'); dot.setAttribute('aria-label', 'شريحة ' + (index + 1)); el('dots').append(dot);
+                    return;
+                }
                 const section = node('section', 'slide'), heading = node('div', 'slide-title'), badge = node('span', 'slide-icon');
                 badge.append(icon(slide.kind === 'board' ? 'leaders' : slide.kind === 'prepWeek' ? 'weekKnights' : slide.kind)); heading.append(badge, node('h2', '', slide.kind === 'weekKnights' ? slide.title : slide.title.replace(/^\S+\s/u, ''))); section.append(heading);
                 const body = node('div', slide.kind === 'board' ? 'board' : 'cards');
@@ -280,7 +369,7 @@ if (typeof document !== 'undefined') {
         fitNames();
     }
     let waitElapsed = false;
-    const state = createTvState({ changed: render });
+    const state = createTvState({ changed: render, post: message => channel?.postMessage(message) });
     setTimeout(() => { waitElapsed = true; render(); }, 35000);
     let prayerKey = '', periods = [], latestPrayer = {}, prayerTimers = [];
     function checkPrayer(firedBoundary) {
@@ -297,7 +386,10 @@ if (typeof document !== 'undefined') {
         if (typeof firedBoundary === 'number' && firedBoundary > +now)
             prayerTimers.push(setTimeout(() => checkPrayer(firedBoundary), firedBoundary - +now + 250));
         state.setPeriod(boardPeriod(periods, now), riyadhDate(now));
+        const wasPrayer = state.view().prayer;
         state.setPrayer(activePrayer(periods, now));
+        // بدء وقت الصلاة أو انتهاؤه يُبلَّغ للمشرف فوراً (سطر «الشاشة في وقت الصلاة» في لوحة الإعلان).
+        if (state.view().prayer !== wasPrayer) hello();
         el('clock').textContent = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit' }).format(now);
         render();
     }
@@ -308,7 +400,15 @@ if (typeof document !== 'undefined') {
         if (data?.type === 'snapshot') latestPrayer = data.prayer || {};
         state.receive(data); checkPrayer();
     };
-    const hello = () => channel?.postMessage({ type: 'hello' });
+    // المصافحة تحمل فترة الشاشة وحال الإعلان، فيعرف المشرف أي إعلان يعرض زره.
+    const hello = () => channel?.postMessage({ type: 'hello', period: state.view().period, reveal: !!state.view().reveal, prayer: !!state.view().prayer });
+    // قلم العروض يرسل مفاتيحه إلى النافذة التي عليها التركيز؛ هنا مستمع نافذة الشاشة.
+    document.addEventListener('keydown', event => {
+        if (!state.view().reveal) return;
+        const action = revealKeyAction(event.key, event.target);
+        if (action) event.preventDefault();
+        if (action === 'next') state.revealNext();
+    });
     el('fullscreen').onclick = async () => { try { await document.documentElement.requestFullscreen(); } catch (_) { /* يمكن إعادة المحاولة بالزر. */ } };
     document.addEventListener('fullscreenchange', render);
     document.addEventListener('visibilitychange', () => { checkPrayer(); state.checkConnection(); hello(); });

@@ -14,6 +14,11 @@ function installTv(run, install) {
         'generalPerformanceSettings', 'getGeneralCelebrationRank', 'getHomePrepWeek', 'risingStarCycles', 'risingStarCycleAt', 'risingStarsStored', 'getApprovedRisingStars', 'getGeneralTvSnapshot',
         'generalTvContext', 'generalTvReady', 'postGeneralTv', 'sendGeneralTvSnapshot', 'clearGeneralTv', 'enableGeneralTv',
         'initGeneralTv', 'openGeneralTv', 'sendGeneralTvCelebration', 'cancelGeneralTvCelebration', 'readGeneralTvPrayer');
+    // بطاقة إعلان الفرسان: اللقطة تحمل علامة «ترقبوا»، والحفظ يقرأ إعداداته؛ دوالها اعتماديات للحواضن نفسها.
+    // حاضن يبني سياقه من نص قديم (قبل البطاقة) لا يجد هذه الدوال: تُحمَّل فقط إن وُجدت في النص المعطى (source يرفض الغائبة باسمها).
+    for (const name of ['knightsRevealWeekLabel', 'knightsRevealedWeeks', 'knightsRevealRows', 'knightsRevealPending', 'readGeneralTvReveal']) {
+        try { install(name); } catch (error) { if (error?.code !== 'ERR_ASSERTION' || error.message !== name) throw error; }
+    }
     for (const name of ['formatDateLocal', 'getWeekStartDate', 'addDaysToDateStr', 'getTiers', 'studentTierId', 'getTierById', 'noLevelReason', 'getStudentHalaqa', 'generalAttendanceStart', 'calculateStudentAttendance', 'getGeneralAttendanceEligibility', 'getAttendanceState'])
         if (!run(`typeof ${name} === 'function'`)) install(name);
 }

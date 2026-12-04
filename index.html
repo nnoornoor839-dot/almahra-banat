@@ -129,6 +129,21 @@
         .general-tv-card > #generalSettingsTv { padding-bottom: 52px; }
         .general-tv-card > .general-tv-status { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); pointer-events: none; transition: transform .18s; }
         .general-tv-card:hover > .general-tv-status { transform: translate(-50%, -5px); }
+        /* إعلان فرسان الأسبوع: لوحة تشغيل المشرف فوق شبكة الإعدادات حين تكون الشاشة موصولة (لا تُرسل للشاشة) */
+        .general-tv-reveal { width: 100%; margin-bottom: var(--general-space-6); padding: var(--general-space-4) var(--general-space-6); background: var(--general-surface);
+            border: 2px solid var(--general-brand); border-radius: var(--general-radius-lg); font-family: var(--general-font); color: var(--general-ink); }
+        .general-tv-reveal[hidden], .general-tv-reveal [hidden] { display: none !important; }
+        .general-tv-reveal h3 { margin: 0 0 var(--general-space-3); font-size: var(--general-text-lg); font-weight: var(--general-weight-bold); color: var(--general-brand); }
+        .general-tv-reveal .gtr-actions { display: flex; flex-wrap: wrap; gap: var(--general-space-2); }
+        .general-tv-reveal button { min-height: 44px; padding: 0 var(--general-space-6); border-radius: var(--general-radius-md); border: 2px solid var(--general-brand);
+            background: var(--general-surface); color: var(--general-brand); font: var(--general-weight-bold) var(--general-text-md) var(--general-font); cursor: pointer; }
+        .general-tv-reveal button.primary { background: var(--general-brand); color: var(--general-surface); }
+        .general-tv-reveal button:focus-visible { outline: 3px solid var(--general-pending); outline-offset: 2px; }
+        .general-tv-reveal .gtr-vouchers { margin-top: var(--general-space-3); font-size: var(--general-text-sm); font-weight: var(--general-weight-medium); color: var(--general-ink); }
+        .general-tv-reveal .gtr-vouchers p { margin: 0 0 var(--general-space-1); color: var(--general-muted); }
+        .general-tv-reveal .gtr-vouchers ul { margin: 0; padding: 0 var(--general-space-4) 0 0; }
+        .general-tv-reveal .gtr-hint { margin: var(--general-space-3) 0 0; padding: var(--general-space-2) var(--general-space-3); border-radius: var(--general-radius-sm);
+            background: var(--general-pending-bg); color: var(--general-pending); font-size: var(--general-text-sm); font-weight: var(--general-weight-bold); }
         .pc-icon {
             width: 62px; height: 62px; border-radius: 18px;
             display: flex; align-items: center; justify-content: center;
@@ -1792,6 +1807,17 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
             <div id="settingsHome" class="panel-home no-print">
                 <div class="panel-home-title"><i class="fas fa-cogs text-emerald-600"></i> الإعدادات</div>
                 <div class="panel-home-sub">اختر القسم الذي تريد ضبطه</div>
+                <section id="generalTvReveal" class="general-tv-reveal no-print" hidden aria-labelledby="tvRevealTitle">
+                    <h3 id="tvRevealTitle">إعلان فرسان الأسبوع</h3>
+                    <div class="gtr-actions">
+                        <button type="button" id="tvRevealStart" class="primary" onclick="startTvReveal(); if (event.detail) this.blur()">ابدأ إعلان الفرسان</button>
+                        <button type="button" id="tvRevealNext" class="primary" onclick="tvRevealNext(); if (event.detail) this.blur()">التالي</button>
+                        <button type="button" id="tvRevealReplay" onclick="tvRevealReplay(); if (event.detail) this.blur()">أعد هذه الحلقة</button>
+                        <button type="button" id="tvRevealAgain" onclick="startTvReveal(); if (event.detail) this.blur()">أعد إعلان الفرسان</button>
+                    </div>
+                    <p id="tvRevealHint" class="gtr-hint" role="status" hidden>الشاشة في وقت الصلاة؛ يبدأ الإعلان بعدها بضغطة «ابدأ»</p>
+                    <div id="tvRevealVouchers" class="gtr-vouchers"></div>
+                </section>
                 <div class="panel-grid">
                     <div class="general-tv-card">
                     <button id="generalSettingsTv" type="button" class="panel-card" style="display:none; --pc-accent:#125c2f; --pc-bg:#eef7f1" onclick="openGeneralTv()">
@@ -4883,13 +4909,14 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                                     times: knights.times, provisional: true };
                             }).filter(e => e.names.length),
                         ...(getLockedWeekKnights(period).length ? { weekKnights: getLockedWeekKnights(period) } : {}),
+                        ...(knightsRevealPending(period) ? { revealPending: knightsRevealPending(period) } : {}),
                         prepWeek: getHomePrepWeek(period),
                         risingStars: getApprovedRisingStars(period, nameOf)
                     };
                 })
             };
         }
-        const generalTv = { channel: null, window: null, enabled: false, heartbeat: null, lastHello: 0, dataContext: null, events: new Map(), serial: 0 };
+        const generalTv = { channel: null, window: null, enabled: false, heartbeat: null, lastHello: 0, dataContext: null, events: new Map(), serial: 0, period: null, prayer: false, revealHint: false, reveal: null, revealed: {}, revealWriting: new Set() };
         function updateGeneralTvStatus() {
             const connected = generalTv.lastHello > 0 && Date.now() - generalTv.lastHello < 65000;
             document.querySelectorAll('.general-tv-status').forEach(el => { el.textContent = connected ? 'التلفاز موصول' : 'التلفاز غير موصول'; el.classList.toggle('is-connected', connected); });
@@ -4938,8 +4965,9 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
         function clearGeneralTv(disconnect = false) {
             postGeneralTv({ type: 'clear' });
             generalTv.events.clear();
+            generalTv.reveal = null;
             if (!disconnect) return;
-            generalTv.enabled = false;
+            generalTv.enabled = false; generalTv.period = null;
             generalTv.lastHello = 0; updateGeneralTvStatus();
             if (generalTv.heartbeat !== null) clearInterval(generalTv.heartbeat);
             generalTv.heartbeat = null;
@@ -4956,8 +4984,13 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
             if (generalTv.channel || typeof BroadcastChannel === 'undefined') return;
             generalTv.channel = new BroadcastChannel('almahra-tv');
             generalTv.channel.onmessage = ({ data }) => {
+                if (data?.type === 'revealDone') { receiveTvRevealDone(data); return; }
                 if (data?.type !== 'hello' || !isGeneralProgram() || !window.almahraAuth?.currentUser) return;
                 if (generalTv.window?.closed) generalTv.window = null;
+                // إعلان الفرسان: زر البدء لفترة الشاشة الحالية؛ وإعلان انتهى على الشاشة (صلاة، مفتاح فيها) يُنسى هنا بعد مهلة البدء.
+                if (data.period === 'asr' || data.period === 'maghrib') generalTv.period = data.period;
+                generalTv.prayer = data.prayer === true; if (!generalTv.prayer) generalTv.revealHint = false;
+                if (data.reveal === false && generalTv.reveal && Date.now() - generalTv.reveal.at > 5000) generalTv.reveal = null;
                 enableGeneralTv(); sendGeneralTvSnapshot();
             };
         }
@@ -4980,6 +5013,146 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
             const id = generalTv.events.get(student.id);
             if (id) { postGeneralTv({ type: 'cancel', id }); generalTv.events.delete(student.id); }
         }
+        // ===== إعلان فرسان الأسبوع التشويقي على الشاشة (بطاقة features/knights/tv-knights-reveal-card.md) =====
+        // كل ما هنا قراءة من السطور المقفلة لأسبوع العرض؛ الحسم والقفل والرسائل كما هي. الكتابة الوحيدة: علامة «أُعلن» في وثيقة الموسم.
+        function knightsRevealHash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+        // تاريخ الأسبوع بأرقام غربية وأسماء الأشهر كما في النموذج: «29 نوفمبر – 2 ديسمبر 2026».
+        function knightsRevealWeekLabel(weekStart, weekEnd = addDaysToDateStr(weekStart, 3)) {
+            const civil = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
+            const format = (ds, options) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'UTC', ...options }).format(civil(ds)).replace(/[\u200e\u200f\u061c]/g, '');
+            return format(weekStart, weekStart.slice(0, 7) === weekEnd.slice(0, 7) ? { day: 'numeric' } : { day: 'numeric', month: 'long' })
+                + ' – ' + format(weekEnd, { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+        // علامات «أُعلن» (مفتاحها الأسبوع|الفترة) من الموسم الحي ونسخة المعاملات وما كُتب من هذا الجهاز؛ لا تُمسح أبداً.
+        function knightsRevealedWeeks() {
+            const seasonId = window.almahraPrograms.getCurrentSeasonId();
+            return { ...window.almahraPrograms.getCurrentSeason()?.revealedWeeks, ...weekKnightsState.get(seasonId)?.revealedWeeks, ...generalTv.revealed[seasonId] };
+        }
+        // سطور أسبوع العرض المقفلة لفترة واحدة، وفيها فارس (الحلقة بلا فارس يتخطاها الإعلان بصمت).
+        function knightsRevealRows(period) {
+            const season = knightsStoredSeason(), weekStart = knightsDisplayWeekStart();
+            if (!weekStart || !season.frozenWeeks?.[weekStart]) return { weekStart, rows: [] };
+            return { weekStart, rows: season.weekKnightsLog.filter(row => row.weekStart === weekStart && row.period === period && row.lockedAt && row.knights?.length) };
+        }
+        function knightsRevealPending(period) {
+            const { weekStart, rows } = knightsRevealRows(period);
+            if (!rows.length || knightsRevealedWeeks()[weekStart + '|' + period]) return null;
+            return { stageName: [...new Set(rows.map(row => row.stageName).filter(Boolean))].join(' و'), weekLabel: knightsRevealWeekLabel(weekStart, rows[0].weekEnd) };
+        }
+        // ن4: الأكثر مرشحين مستوفين أولاً، وذات المرشح الواحد آخراً، وعند التساوي ترتيب الحلقة.
+        function knightsRevealOrder(halaqas) {
+            return halaqas.slice().sort((a, b) => b.candidates.length - a.candidates.length || a.halaqaOrder - b.halaqaOrder || String(a.halaqaId).localeCompare(String(b.halaqaId)));
+        }
+        // ن15: في الفترة وحدها: الفرسان بنقاط الأسبوع المجمَّدة تنازلياً (التساوي: ترتيب الحلقة)، والداعمون بقيمة القسيمة تنازلياً
+        // (التساوي أو غياب القيمة: ترتيب القائمة)، ويقابل الأول الأول. الزائد من الفرسان بلا داعم (null). القيمة للمقابلة فقط.
+        function knightsRevealVouchers(knights, sponsors) {
+            const ranked = knights.map((k, j) => ({ k, j })).sort((a, b) => b.k.pointsTenths - a.k.pointsTenths || a.k.halaqaOrder - b.k.halaqaOrder || a.j - b.j);
+            const order = sponsors.map((s, i) => ({ s, i })).sort((a, b) => (b.s.value != null) - (a.s.value != null) || (b.s.value || 0) - (a.s.value || 0) || a.i - b.i);
+            const result = knights.map(() => null);
+            ranked.forEach((r, n) => { if (n < order.length) result[r.j] = order[n].s; });
+            return result;
+        }
+        // إعدادات الإعلان (settings.tvReveal) بافتراضاتها: الوقوف 60، الصوت يعمل، بلا داعمين.
+        function tvRevealSettings(settings = window.almahraPrograms?.getSettings?.()) {
+            const r = settings?.tvReveal || {};
+            return { holdSeconds: [0, 30, 60, 90, 120].includes(r.holdSeconds) ? r.holdSeconds : 60, sound: r.sound !== false,
+                sponsors: (Array.isArray(r.sponsors) ? r.sponsors : []).filter(s => String(s?.name || '').trim()).slice(0, 4)
+                    .map(s => ({ name: String(s.name).trim(), logo: typeof s.logo === 'string' ? s.logo : '', value: Number.isFinite(s.value) ? s.value : null })) };
+        }
+        // حمولة الإعلان لفترة (message: ما يُرسل للشاشة، بلا أي قيمة قسيمة) وقسيمة كل فارس للمشرف وحده (vouchers).
+        function buildKnightsReveal(period) {
+            const { weekStart, rows } = knightsRevealRows(period);
+            if (!rows.length) return null;
+            const settings = tvRevealSettings();
+            const halaqas = knightsRevealOrder(rows.map(row => {
+                const knight = row.knights.slice().sort((a, b) => (a.rank || 0) - (b.rank || 0))[0];
+                const eligible = row.nominees.filter(s => s.eligible === true);
+                if (!eligible.some(s => String(s.id) === String(knight.id))) eligible.push(row.nominees.find(s => String(s.id) === String(knight.id)) || { ...knight, nominations: [] });
+                // ترتيب البطاقات من بصمة (الحلقة + الطالب) كما في النموذج: لا يكشف موضعُ البطاقة الفائز.
+                const candidates = eligible.slice().sort((a, b) => knightsRevealHash(row.halaqaId + ':' + a.id) - knightsRevealHash(row.halaqaId + ':' + b.id) || String(a.id).localeCompare(String(b.id)));
+                const k = candidates.findIndex(s => String(s.id) === String(knight.id));
+                return { halaqaId: row.halaqaId, halaqaName: row.halaqaName, teacherName: row.teacherName, halaqaOrder: row.halaqaOrder,
+                    candidates: candidates.map(s => ({ name: s.name, days: (s.nominations || []).length })), knight: k,
+                    knightPointsTenths: knight.weekPointsTenths ?? candidates[k].weekPointsTenths, knightDays: (candidates[k].nominations || []).length };
+            }));
+            const vouchers = knightsRevealVouchers(halaqas.map(h => ({ pointsTenths: h.knightPointsTenths, halaqaOrder: h.halaqaOrder })), settings.sponsors);
+            const shown = s => s ? { name: s.name, logo: s.logo || '' } : null;
+            return { message: { type: 'revealStart', weekStart, weekEnd: rows[0].weekEnd, weekLabel: knightsRevealWeekLabel(weekStart, rows[0].weekEnd), period,
+                    stageName: [...new Set(rows.map(row => row.stageName).filter(Boolean))].join(' و'), holdSeconds: settings.holdSeconds, sound: settings.sound,
+                    sponsors: settings.sponsors.map(shown), halaqas: halaqas.map((h, i) => ({ ...h, sponsor: shown(vouchers[i]) })) },
+                vouchers: halaqas.map((h, i) => ({ halaqaName: h.halaqaName, sponsor: vouchers[i]?.name || null })).filter(v => v.sponsor) };
+        }
+        function startTvReveal() {
+            if (!generalTv.enabled || !generalTvReady() || !generalTv.period) return;
+            // الشاشة في وقت الصلاة لا تبدأ الإعلان (الصلاة أولاً)؛ يظهر للمشرف سطر يشرح ذلك بدل أن يبدو الزر معطلاً.
+            if (generalTv.prayer) { generalTv.revealHint = true; renderGeneralTvReveal(); return; }
+            generalTv.revealHint = false;
+            const built = buildKnightsReveal(generalTv.period);
+            if (built) {
+                const id = window.crypto?.randomUUID?.() || 'reveal-' + Date.now() + '-' + (++generalTv.serial);
+                if (postGeneralTv({ ...built.message, id }))
+                    generalTv.reveal = { id, weekStart: built.message.weekStart, period: built.message.period, done: false, at: Date.now() };
+            }
+            renderGeneralTvReveal();
+        }
+        // «التالي»: في الختام (بعد «اكتمل الإعلان») ينهي الإعلان ويعيد الدوران.
+        function tvRevealNext() {
+            const reveal = generalTv.reveal;
+            if (!reveal) return;
+            if (reveal.done) { postGeneralTv({ type: 'revealEnd', id: reveal.id }); generalTv.reveal = null; }
+            else postGeneralTv({ type: 'revealNext', id: reveal.id });
+            renderGeneralTvReveal();
+        }
+        function tvRevealReplay() {
+            if (generalTv.reveal && !generalTv.reveal.done) postGeneralTv({ type: 'revealReplay', id: generalTv.reveal.id });
+        }
+        // «اكتمل الإعلان» من الشاشة: العلامة تُكتب مرة واحدة بمفتاح الإعلان الذي بدأه هذا المشرف، ولا تُمسح عند إعادته.
+        async function receiveTvRevealDone(data) {
+            const reveal = generalTv.reveal;
+            if (!reveal || data?.id !== reveal.id) return;
+            reveal.done = true;
+            const seasonId = window.almahraPrograms.getCurrentSeasonId(), key = reveal.weekStart + '|' + reveal.period, writing = seasonId + '|' + key;
+            if (knightsRevealedWeeks()[key] || generalTv.revealWriting.has(writing)) { renderGeneralTvReveal(); return; }
+            generalTv.revealWriting.add(writing);
+            try {
+                const result = await window.almahraPrograms.markKnightsRevealed('general', seasonId, key);
+                if (result?.success) {
+                    generalTv.revealed[seasonId] = { ...generalTv.revealed[seasonId], [key]: true };
+                    if (generalTv.enabled && generalTvReady()) postGeneralTv(getGeneralTvSnapshot());
+                } else showToast('تعذّر حفظ أن إعلان الفرسان تمّ؛ تبقى «ترقبوا» حتى يُعاد الإعلان', 'error');
+            } finally { generalTv.revealWriting.delete(writing); renderGeneralTvReveal(); }
+        }
+        function renderGeneralTvReveal() {
+            const box = document.getElementById('generalTvReveal');
+            if (!box) return;
+            const period = generalTv.period;
+            const live = isGeneralProgram() && !!window.almahraAuth?.isAdmin?.() && generalTv.enabled && (period === 'asr' || period === 'maghrib');
+            const built = live ? buildKnightsReveal(period) : null;
+            const reveal = live && generalTv.reveal?.period === period ? generalTv.reveal : null;
+            const revealed = !!built && !!knightsRevealedWeeks()[built.message.weekStart + '|' + period];
+            box.hidden = !built && !reveal;
+            if (box.hidden) return;
+            document.getElementById('tvRevealTitle').textContent = 'إعلان فرسان الأسبوع — ' + (period === 'asr' ? 'العصر' : 'المغرب');
+            document.getElementById('tvRevealStart').hidden = !built || !!reveal || revealed;
+            document.getElementById('tvRevealNext').hidden = !reveal;
+            // في الختام «التالي» ينهي الإعلان ويعيد الدوران؛ فاسمه يقول ذلك.
+            document.getElementById('tvRevealNext').textContent = reveal?.done ? 'إنهاء الإعلان' : 'التالي';
+            document.getElementById('tvRevealHint').hidden = !(generalTv.revealHint && generalTv.prayer);
+            document.getElementById('tvRevealReplay').hidden = !reveal || reveal.done;
+            document.getElementById('tvRevealAgain').hidden = !built || !!reveal || !revealed;
+            const vouchers = built ? built.vouchers : [];
+            document.getElementById('tvRevealVouchers').innerHTML = vouchers.length ? '<p>قسيمة كل فارس (للمشرف وحده؛ لا تظهر على الشاشة)</p><ul>'
+                + vouchers.map(v => '<li>حلقة ' + escapeHTML(v.halaqaName) + ' ← ' + escapeHTML(v.sponsor) + '</li>').join('') + '</ul>' : '';
+        }
+        // قلم العروض يرسل مفاتيحه إلى النافذة التي عليها التركيز؛ بعد «ابدأ» هي صفحة المشرف: المسافة والأسهم وPageDown ⇒ «التالي»، وPageUp بلا أثر.
+        function tvRevealKeydown(event) {
+            if (!generalTv.reveal || !generalTv.enabled) return;
+            const target = event.target;
+            if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '') || target.isContentEditable)) return;
+            if (target?.tagName === 'BUTTON' && (event.key === ' ' || event.key === 'Enter')) return;
+            if (event.key === ' ' || event.key === 'PageDown' || /^Arrow/.test(event.key || '')) { event.preventDefault(); tvRevealNext(); }
+            else if (event.key === 'PageUp') event.preventDefault();
+        }
         async function logoutWithGeneralTv() {
             await almahraLogout();
             if (!window.almahraAuth?.currentUser) clearGeneralTv(true);
@@ -4988,6 +5161,8 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
         window.addEventListener('almahra-program-changed', () => { clearGeneralTv(); generalTv.dataContext = null; });
         document.addEventListener('DOMContentLoaded', initGeneralTv);
         setInterval(updateGeneralTvStatus, 5000);
+        setInterval(renderGeneralTvReveal, 5000);
+        document.addEventListener('keydown', tvRevealKeydown);
 
         function renderHonorBoard() {
             document.getElementById('generalTvButton')?.classList.toggle('hidden', !isGeneralProgram());
@@ -13944,6 +14119,27 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                             <input type="number" id="psTvIshaPrayer" min="5" max="90" step="1" value="${s.tvPrayer?.ishaPrayerMinutes ?? 10}" ${isArchivedView ? 'disabled' : ''} class="shrink-0 w-20 p-2 border rounded-xl text-center">
                         </label>
                         <p class="text-sm text-slate-600 font-bold mt-2">مثال: أذان العشاء 6:30 والإقامة بعد 20 دقيقة والتوقف 10 دقائق؛ الشاشة تعمل حتى 6:50 وتعود 7:00</p>
+                        ${(() => {
+                            // إعلان فرسان الأسبوع: الافتراضات 60 ث وصوت يعمل وبلا داعمين؛ قيمة القسيمة للمقابلة فقط ولا تظهر على الشاشة.
+                            const r = s.tvReveal || {}, dis = isArchivedView ? 'disabled' : '';
+                            const hold = [0, 30, 60, 90, 120].includes(r.holdSeconds) ? r.holdSeconds : 60, sponsors = Array.isArray(r.sponsors) ? r.sponsors : [];
+                            const logos = [['', 'بلا شعار'], ['assets/sponsors/waqt-almanqousha.svg', 'شعار وقت المنقوشة'], ['assets/sponsors/luqmat-almanqousha.svg', 'شعار لقمة المنقوشة'], ['assets/sponsors/shawarma-mix.svg', 'شعار شاورما مكس']];
+                            return `<h4 class="font-black text-base mt-5 mb-3">إعلان فرسان الأسبوع</h4>
+                        <label class="flex items-center gap-3 mb-3 text-sm font-bold text-slate-600"><span class="w-60">مدة الوقوف على بطاقة الفارس (ثانية)</span>
+                            <select id="psTvRevealHold" ${dis} class="shrink-0 p-2 border rounded-xl text-center" style="width: 8.5rem">${[0, 30, 60, 90, 120].map(v => `<option value="${v}" ${v === hold ? 'selected' : ''}>${v ? v : 'مطفأ'}</option>`).join('')}</select>
+                        </label>
+                        <p class="text-xs text-slate-600 font-bold -mt-1 mb-3">مطفأ: لا انتقال وحده؛ تنتظر الشاشة ضغطة «التالي» في الافتتاح وفي كل حلقة</p>
+                        <label class="flex items-center gap-3 mb-3 text-sm font-bold text-slate-600"><span class="w-60">صوت الإعلان</span>
+                            <select id="psTvRevealSound" ${dis} class="shrink-0 p-2 border rounded-xl text-center" style="width: 8.5rem"><option value="on" ${r.sound !== false ? 'selected' : ''}>يعمل</option><option value="off" ${r.sound === false ? 'selected' : ''}>مطفأ</option></select>
+                        </label>
+                        <p class="text-sm text-slate-600 font-bold mt-4 mb-2">الداعمون (حتى أربعة): الاسم والشعار وقيمة القسيمة بالريال؛ القيمة لا تظهر على الشاشة</p>
+                        <div class="grid gap-2 text-sm font-bold text-slate-600" style="grid-template-columns: minmax(0, 1fr) 12rem 7rem">
+                            <span>اسم الداعم</span><span>الشعار</span><span>قيمة القسيمة</span>
+                            ${[0, 1, 2, 3].map(i => { const sp = sponsors[i] || {}; return `<input type="text" id="psTvSponsorName_${i}" value="${escapeHTML(sp.name || '')}" ${dis} class="p-2 border rounded-xl" aria-label="اسم الداعم ${i + 1}">
+                            <select id="psTvSponsorLogo_${i}" ${dis} class="p-2 border rounded-xl" aria-label="شعار الداعم ${i + 1}">${logos.map(([v, label]) => `<option value="${v}" ${(sp.logo || '') === v ? 'selected' : ''}>${label}</option>`).join('')}</select>
+                            <input type="number" id="psTvSponsorValue_${i}" min="0" step="1" value="${Number.isFinite(sp.value) ? sp.value : ''}" ${dis} class="p-2 border rounded-xl text-center" aria-label="قيمة قسيمة الداعم ${i + 1} بالريال">`; }).join('')}
+                        </div>`;
+                        })()}
                     </div>` : ''}
 
                     ${isGeneralProgram() ? '' : `<div class="bg-white p-5 rounded-2xl border-2 border-slate-200">
@@ -14341,6 +14537,25 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                 ishaIqamaMinutes: read('psTvIshaIqama', 'الإقامة بعد أذان العشاء', 0, 60),
                 ishaPrayerMinutes: read('psTvIshaPrayer', 'توقف الشاشة من إقامة العشاء', 5, 90) };
         }
+        // إعدادات إعلان الفرسان من بطاقة «📺 شاشة العرض». الخانات غير مرسومة ⇒ null (يبقى المحفوظ كما هو).
+        function readGeneralTvReveal() {
+            const value = id => String(document.getElementById(id)?.value ?? '').trim();
+            if (!value('psTvRevealHold')) return null;
+            const holdSeconds = Number(value('psTvRevealHold')), sound = value('psTvRevealSound');
+            if (![0, 30, 60, 90, 120].includes(holdSeconds)) throw new Error('مدة الوقوف: مطفأ أو 30 أو 60 أو 90 أو 120 ثانية');
+            if (sound !== 'on' && sound !== 'off') throw new Error('صوت الإعلان: يعمل أو مطفأ');
+            const sponsors = [];
+            for (let i = 0; i < 4; i++) {
+                const name = value('psTvSponsorName_' + i), logo = value('psTvSponsorLogo_' + i), raw = value('psTvSponsorValue_' + i);
+                if (!name) { if (logo || raw) throw new Error('اسم الداعم ' + (i + 1) + ' مطلوب'); continue; }
+                const options = [...(document.getElementById('psTvSponsorLogo_' + i)?.options || [])].map(o => o.value);
+                if (logo && !options.includes(logo)) throw new Error('شعار الداعم ' + (i + 1) + ': اختر من القائمة');
+                const amount = raw === '' ? null : Number(raw);
+                if (amount !== null && (!Number.isFinite(amount) || amount < 0)) throw new Error('قيمة قسيمة الداعم ' + (i + 1) + ': عدد من 0 فأكثر بالريال');
+                sponsors.push({ name, logo, value: amount });
+            }
+            return { holdSeconds, sound: sound === 'on', sponsors };
+        }
         function readKnightsPerHalaqa() {
             const result = { ...(window.almahraPrograms.getSettings()?.titleRules?.knightsPerHalaqa || {}) };
             for (const h of getProgramSettings().halaqas) {
@@ -14685,10 +14900,11 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                     throw new Error(label + ' غير صالح');
                 return value;
             };
-            let kindMult, grades, attendancePoints, tvPrayer;
+            let kindMult, grades, attendancePoints, tvPrayer, tvReveal;
             if (general) {
                 try {
                     tvPrayer = readGeneralTvPrayer();
+                    tvReveal = readGeneralTvReveal();
                     attendancePoints = readGeneralNumber('psPtAtt', 'نقاط الحضور', true);
                     kindMult = {
                         newMemorization: readGeneralNumber('psMultNew', 'معامل الجديد', false),
@@ -14707,7 +14923,7 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
                     newMemorization: parseInt(document.getElementById('psPtNew').value) || 0,
                     review: parseInt(document.getElementById('psPtRev').value) || 0
                 },
-                ...(general ? { kindMult, grades, tvPrayer,
+                ...(general ? { kindMult, grades, tvPrayer, ...(tvReveal ? { tvReveal } : {}),
                     homePrepMinGrade: document.getElementById('psHomePrepMinGrade')?.value || prog.settings.homePrepMinGrade || 'good' } : {}),
                 workingDays: workingDays.length ? workingDays : [0, 1, 2, 3],
                 criteria: collectCriteriaFromRows(),
