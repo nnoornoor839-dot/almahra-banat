@@ -10,3 +10,5 @@ export const firebaseConfig = {
     messagingSenderId: "373654884807",
     appId: "1:373654884807:web:1e8fc5f99af06aa38d09e2"
 };
+
+window.ALMAHRA_SITE = { hideTeacherPeriod: true }; // موقع البنات فقط: إخفاء الفترة (العصر/المغرب) بجانب اسم الحلقة في صفحة المعلمة؛ ملف البنين بلا هذا المفتاح فيبقى كما هو

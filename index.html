@@ -5674,7 +5674,7 @@ body.program-general #toastMessage.bg-emerald-600 > i::before { content:'\f058';
             home.querySelector('#teacherTopBar strong').textContent = settings.teachers?.find(t => t.id === window.almahraAuth?.currentTeacherId)?.name || 'المعلم';
             home.querySelector('#teacherHalaqaTabs').innerHTML = halaqas.map(h => {
                 const period = generalPerformanceSettings(settings).periodOf(stages.find(s => s.id === h.stageId));
-                return `<button type="button" data-halaqa="${escapeHTML(h.id)}" aria-pressed="${h.id === teacherSelectedHalaqaId}"><span>${escapeHTML(h.name)}</span><span class="tch-when">${period === 'asr' ? 'العصر' : 'المغرب'}</span></button>`;
+                return `<button type="button" data-halaqa="${escapeHTML(h.id)}" aria-pressed="${h.id === teacherSelectedHalaqaId}"><span>${escapeHTML(h.name)}</span>${window.ALMAHRA_SITE?.hideTeacherPeriod ? '' : `<span class="tch-when">${period === 'asr' ? 'العصر' : 'المغرب'}</span>`}</button>`;
             }).join('');
             const list = students.filter(s => s.halaqaId === teacherSelectedHalaqaId);
             const recorded = list.filter(s => Object.values(s.history?.[todayStr]?.entries || {}).some(e => ['new','review'].includes(e?.kind))).length;
