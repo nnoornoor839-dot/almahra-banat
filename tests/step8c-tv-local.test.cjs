@@ -144,7 +144,8 @@ test('snapshot has exact halaqa keys, manual override and automatic fallback, ti
     assert.deepEqual(Object.keys(s).sort(), ['type', 'boardDate', 'prayer', 'stages'].sort());
     assert.deepEqual(Object.keys(s.prayer).sort(), ['ishaIqamaMinutes', 'ishaMinutes', 'ishaPrayerMinutes', 'maghribMinutes']);
     for (const stage of s.stages) {
-        assert.deepEqual(Object.keys(stage).sort(), ['name', 'period', 'board', 'dayKnights', 'prepWeek', 'risingStars'].sort());
+        assert.deepEqual(Object.keys(stage).sort(), ['name', 'period', 'board', 'dayKnights', 'prepWeek', 'revealPending', 'risingStars'].sort());
+        assert.deepEqual(stage.revealPending, { stageName: stage.name, weekLabel: '1 – 4 نوفمبر 2026' });
         for (const e of stage.board) assert.deepEqual(Object.keys(e).sort(), ['name', 'points', 'rank', 'week']);
         for (const e of stage.dayKnights) assert.deepEqual(Object.keys(e).sort(), ['names', 'points', 'provisional', 'stage', 'teacher', 'times']);
         assert.equal(stage.weekKnights, undefined);
@@ -329,7 +330,8 @@ test('TV page has only two local scripts, no storage/cloud/external resources or
     const reveal = fs.readFileSync(path.join(root, 'tv-reveal.js'), 'utf8') + fs.readFileSync(path.join(root, 'tv-reveal.css'), 'utf8');
     assert.doesNotMatch(page + js + reveal, /localStorage|firebase|https?:|innerHTML|insertAdjacentHTML|document\.write/);
     assert.match(js, /textContent = event\.name/); assert.match(js, /requestFullscreen/); assert.match(js, /visibilitychange/);
-    for (const name of ['commitGeneralStudentPatch', 'buildEntryPatch']) assert.equal(source(name), source(name, base).replaceAll('\r\n', '\n'));
+    const prior = require('./helpers/near-audit.cjs').beforeNear(html);
+    for (const name of ['commitGeneralStudentPatch', 'buildEntryPatch']) assert.equal(source(name, prior), source(name, base).replaceAll('\r\n', '\n'));
     assert.match(source('saveGeneralQuickEntry'), /if \(!missed && calculation.total > 0\) sendGeneralTvCelebration/);
     for (const file of ['firestore.rules', 'programs-store.js', 'data-store.js', 'general-points.js']) {
         const original = cp.execFileSync('git', ['show', `0f1c43e:${file}`], { cwd: root });
