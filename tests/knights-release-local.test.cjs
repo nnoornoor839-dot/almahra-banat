@@ -177,7 +177,7 @@ test('release audit: exact hunks, protected calculations/stores/rules, four lock
         assert.deepEqual({file:row.file,hunks:row.hunks},changesFrom(row.file,baseline));
         const original=cp.execFileSync('git',['show',baseline+':'+row.file],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
         assert.equal(createHash('sha256').update(original).digest('hex'),row.beforeSha256);
-        assert.equal(beforeKnightsRelease(fs.readFileSync(path.join(root,row.file),'utf8'),row.file),original);
+        assert.equal(beforeKnightsRelease(require('./helpers/girls-overlay.cjs').auditText(row.file),row.file),original);
     }
     const original=cp.execFileSync('git',['show','2d78da2:index.html'],{cwd:root,encoding:'utf8'});
     for(const name of ['dayStats','getCumulativeStats','topTied','getWeekTitleCandidates','getDisciplineStars','ensureWeekKnightsFrozen','lockWeekRows','unfreezeHalaqaWeek','knightsToday']) assert.equal(source(name,require('./helpers/knights-oneplace-audit.cjs').beforeKnightsOnePlaceP3(html)),source(name,original),name); // الفئة 14 تُعكس بأسطرها فقط
@@ -192,7 +192,7 @@ test('general cleanup audit: every changed line registered in category 11; save 
     const {changesFrom}=require('./helpers/design-expectation-audit.cjs');
     const {beforeGeneralKnightsCleanup}=require('./helpers/general-knights-cleanup-audit.cjs');
     const existing=new Set(cp.execFileSync('git',['ls-tree','-r','--name-only','55fd33e'],{cwd:root,encoding:'utf8'}).trim().split(/\r?\n/));
-    const changed=cp.execFileSync('git',['diff','--name-only','55fd33e'],{cwd:root,encoding:'utf8'}).trim().split(/\r?\n/)
+    const changed=require('./helpers/girls-overlay.cjs').historicalFilesSince('55fd33e')
         .filter(f=>existing.has(f)&&f!=='tests/rules/design-expectation-audit.json').filter(f=>changesFrom(f,'55fd33e').hunks.length).sort();
     assert.deepEqual(audit.generalKnightsCleanupChanges.map(r=>r.file).sort(),changed);
     assert.equal(audit.generalKnightsCleanupBaseline,'55fd33e');
@@ -201,10 +201,10 @@ test('general cleanup audit: every changed line registered in category 11; save 
         assert.deepEqual({file:row.file,hunks:row.hunks},changesFrom(row.file,'55fd33e'));
         const original=cp.execFileSync('git',['show','55fd33e:'+row.file],{cwd:root,encoding:'utf8'}).replaceAll('\r\n','\n');
         assert.equal(createHash('sha256').update(original).digest('hex'),row.beforeSha256);
-        assert.equal(beforeGeneralKnightsCleanup(fs.readFileSync(path.join(root,row.file),'utf8'),row.file),original);
+        assert.equal(beforeGeneralKnightsCleanup(require('./helpers/girls-overlay.cjs').auditText(row.file),row.file),original);
     }
     for(const row of audit.generalKnightsCleanupAddedFiles) {
-        const current=Buffer.from(beforeKnightsOwnerAuto(fs.readFileSync(path.join(root,row.file),'utf8'),row.file));
+        const current=Buffer.from(beforeKnightsOwnerAuto(require('./helpers/girls-overlay.cjs').auditText(row.file),row.file));
         assert.equal(row.category,11);assert.equal(row.reason,audit.categories['11']);
         assert.equal(createHash('sha256').update(current).digest('hex'),row.sha256);
         assert.deepEqual(row.hunks,[{oldLine:1,newLine:1,before:[],after:current.toString('utf8').split('\n')}]);

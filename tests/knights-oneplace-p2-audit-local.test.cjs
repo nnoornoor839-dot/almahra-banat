@@ -15,7 +15,7 @@ const sha = text => createHash('sha256').update(text).digest('hex');
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 const original = file => git('show', BASE + ':' + file).replaceAll('\r\n', '\n');
 // الفئة 14 (الجزء ٣) تُعكس أولاً، فيرى هذا التدقيق نسخة 5fbff4e بالضبط.
-const current = file => beforeKnightsOnePlaceP3(fs.readFileSync(path.join(root, file), 'utf8'), file);
+const current = file => beforeKnightsOnePlaceP3(require('./helpers/girls-overlay.cjs').auditText(file), file);
 const TV_OLD = "                    if (slide.kind === 'risingStars') cardBody.append(node('h3', 'kname', item.name), node('p', 'muted', 'يتقدّم على نفسه هذا الأسبوع'));";
 const TV_NEW = "                    if (slide.kind === 'risingStars') cardBody.append(node('h3', 'kname', item.name));";
 
@@ -24,7 +24,7 @@ test('category 13 audit: every changed line since a002e0c is registered and reve
     assert.equal(audit.knightsOnePlaceP2Baseline, BASE);
     // ملفات الفئة 13 المضافة صارت متتبَّعة بعد 5fbff4e، وملفات الفئة 14 المضافة لها تدقيقها.
     const added = new Set([...audit.knightsOnePlaceP2AddedFiles, ...(audit.knightsOnePlaceP3AddedFiles || []), ...(audit.knightsOnePlaceP4AddedFiles || []), ...(audit.knightsLastWeekAddedFiles || []), ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || []), ...(audit.teacherDraft?.addedFiles || []), ...(audit.tvKnightsReveal?.addedFiles || []), ...(audit.batch12?.addedFiles || []), ...(audit.near?.addedFiles || [])].map(r => r.file));
-    const changed = git('diff', '--name-only', BASE).trim().split(/\r?\n/)
+    const changed = require('./helpers/girls-overlay.cjs').historicalFilesSince(BASE)
         .filter(f => f && f !== 'tests/rules/design-expectation-audit.json' && !added.has(f) && changesFrom(f, BASE).hunks.length).sort();
     assert.deepEqual(audit.knightsOnePlaceP2Changes.map(r => r.file).sort(), changed);
     for (const row of audit.knightsOnePlaceP2Changes) {

@@ -13,7 +13,7 @@ const BASE = 'fe78763';
 const sha = text => createHash('sha256').update(text).digest('hex');
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 const original = file => git('show', BASE + ':' + file).replaceAll('\r\n', '\n');
-const current = file => beforeKnightsLinesX3(fs.readFileSync(path.join(root, file), 'utf8'), file);
+const current = file => beforeKnightsLinesX3(require('./helpers/girls-overlay.cjs').auditText(file), file);
 
 const { changesFrom } = require('./helpers/design-expectation-audit.cjs');
 
@@ -21,7 +21,7 @@ test('category 16 audit: every changed line since fe78763 is registered and reve
     const audit = require('./rules/design-expectation-audit.json');
     assert.equal(audit.knightsLastWeekBaseline, BASE);
     const added = new Set([...audit.knightsLastWeekAddedFiles, ...(audit.knightsLinesX3AddedFiles || []), ...(audit.knightsTvPointsAddedFiles || []), ...(audit.knightsRisingStarAddedFiles || []), ...(audit.journeyFixesAddedFiles || []), ...(audit.surahSearchAddedFiles || []), ...(audit.teacherAccountsAddedFiles || []), ...(audit.teacherAccountsR4?.addedFiles || []), ...(audit.teacherOffline?.addedFiles || []), ...(audit.tvIshaIqama?.addedFiles || []), ...(audit.teacherToastColor?.addedFiles || []), ...(audit.weekMessagesLastSchoolWeek?.addedFiles || []), ...(audit.parentMessageText?.addedFiles || []), ...(audit.teacherLoginWait?.addedFiles || []), ...(audit.teacherDraft?.addedFiles || []), ...(audit.tvKnightsReveal?.addedFiles || []), ...(audit.batch12?.addedFiles || []), ...(audit.near?.addedFiles || [])].map(row => row.file));
-    const changed = git('diff', '--name-only', BASE).trim().split(/\r?\n/)
+    const changed = require('./helpers/girls-overlay.cjs').historicalFilesSince(BASE)
         .filter(file => file && file !== 'tests/rules/design-expectation-audit.json' && !added.has(file) && changesFrom(file, BASE).hunks.length).sort();
     assert.deepEqual(audit.knightsLastWeekChanges.map(row => row.file).sort(), changed);
     for (const row of audit.knightsLastWeekChanges) {
@@ -31,7 +31,7 @@ test('category 16 audit: every changed line since fe78763 is registered and reve
         assert.equal(row.sha256, sha(current(row.file)), row.file);
         assert.equal(beforeKnightsLastWeek(current(row.file), row.file), original(row.file), row.file);
     }
-    const untracked = git('ls-files', '--others', '--exclude-standard').trim().split(/\r?\n/).filter(Boolean).sort();
+    const untracked = require('./helpers/girls-overlay.cjs').withoutGirlsPrivateFiles(git('ls-files', '--others', '--exclude-standard').trim().split(/\r?\n/).filter(Boolean)).sort();
     for (const file of untracked) assert.ok(added.has(file), 'ملف غير مسجَّل: ' + file);
     assert.deepEqual(audit.knightsLastWeekAddedFiles.map(row => row.file).sort(), ['tests/knights-last-week-audit-local.test.cjs', 'tests/knights-last-week-local.test.cjs']);
     for (const row of audit.knightsLastWeekAddedFiles) {

@@ -53128,5 +53128,139 @@
         "sha256": "42c6942344ebab4ef26c54f74941825285d6dc474f51fb54ee98cc292d97e941"
       }
     ]
+  },
+  "girlsOverlay": {
+    "baseline": "086a349",
+    "file": "index.html",
+    "beforeSha256": "5a835ef5591980997243140493b0a22b18eae3446843104a8fe85a7af161b141",
+    "sha256": "bd0652a5bc4befa51bca34688c1cf05b552937641b45131148f210d298c4a178",
+    "hunks": [
+      {
+        "oldLine": 600,
+        "newLine": 600,
+        "before": [
+          "        #teacherHalaqaTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid var(--surface); border-radius:999px; background:transparent; }"
+        ],
+        "after": [
+          "        #teacherHalaqaTabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid var(--surface); border-radius:20px; background:transparent; }"
+        ]
+      },
+      {
+        "oldLine": 601,
+        "newLine": 601,
+        "before": [
+          "        #teacherHalaqaTabs button { min-width:0; min-height:44px; border:0; border-radius:999px; background:transparent; color:var(--surface); display:flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:0 6px; white-space:nowrap; font-size:14px; font-weight:700; }"
+        ],
+        "after": [
+          "        #teacherHalaqaTabs button { min-width:0; min-height:44px; border:0; border-radius:20px; background:transparent; color:var(--surface); display:flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:6px 12px; white-space:normal; text-align:center; line-height:1.25; font-size:14px; font-weight:700; }"
+        ]
+      },
+      {
+        "oldLine": 5712,
+        "newLine": 5712,
+        "before": [
+          "                return `<button type=\"button\" data-halaqa=\"${escapeHTML(h.id)}\" aria-pressed=\"${h.id === teacherSelectedHalaqaId}\"><span>${escapeHTML(h.name)}</span><span class=\"tch-when\">${period === 'asr' ? 'العصر' : 'المغرب'}</span></button>`;"
+        ],
+        "after": [
+          "                return `<button type=\"button\" data-halaqa=\"${escapeHTML(h.id)}\" aria-pressed=\"${h.id === teacherSelectedHalaqaId}\"><span>${escapeHTML(h.name)}</span>${window.ALMAHRA_SITE?.hideTeacherPeriod ? '' : `<span class=\"tch-when\">${period === 'asr' ? 'العصر' : 'المغرب'}</span>`}</button>`;"
+        ]
+      }
+    ],
+    "privateFiles": [
+      {
+        "file": ".firebaserc",
+        "sha256": "bdfb655c59276223d7ff22bdc727079dd8fb4db50e9db6659fb15d71ee029e36"
+      },
+      {
+        "file": "firebase-config.js",
+        "sha256": "5d73bc5d783aaa3bfac00838bd8b23dac4645dab2c51d9f4fd61dc94bec1d5ee"
+      },
+      {
+        "file": "tests/girls-hide-period-local.test.cjs",
+        "sha256": "28e466190f81ac95845ec152ad6778465e9aa5c7ecd43266136b1ab4a0b2e2c4"
+      },
+      {
+        "file": "tests/girls-overlay-audit-local.test.cjs",
+        "sha256": "4d36e365b35c30df311d2bd3d0e0fa9de59054da7939a643607e83307c5e4332"
+      },
+      {
+        "file": "tests/helpers/girls-overlay.cjs",
+        "sha256": "ce72adb3177fb2d01b0f424918da724c0f8315d648218ade3124ade52036baef"
+      }
+    ],
+    "auditEdits": [
+      {
+        "file": "tests/batch-12-audit-local.test.cjs",
+        "sha256": "a4db53ab401e41b2426d77cb79aabf5791c1fba637ab7d139cb46ed42ba418c5"
+      },
+      {
+        "file": "tests/helpers/design-expectation-audit.cjs",
+        "sha256": "d0d2409972f324c2d357df74cc259a062cb03a4420d106c9e2ff43480d92c667"
+      },
+      {
+        "file": "tests/helpers/near-audit.cjs",
+        "sha256": "a74530cd36885cd54cb0850272c1102ee7af4ae3bc428148f749d7e4f9d9a09e"
+      },
+      {
+        "file": "tests/journey-fixes-audit-local.test.cjs",
+        "sha256": "8450e20c55c01685972d3ca7f8cf1fd34ee3426e6331da88812e51e8ba8e9ebc"
+      },
+      {
+        "file": "tests/knights-last-week-audit-local.test.cjs",
+        "sha256": "3e4c95225f570052d6d1ac6d8cc895d3cf4c99a45804804cf1f5665fa47b584f"
+      },
+      {
+        "file": "tests/knights-lines-x3-audit-local.test.cjs",
+        "sha256": "608abc7e5992b0ce3cd439108d0996a8658f65b53c74a026591bbdd68c4ff5bb"
+      },
+      {
+        "file": "tests/knights-oneplace-audit-local.test.cjs",
+        "sha256": "7b07df3e308994f942f5f6a44ef3212438762c11b3a979836b5a48b4b7ca6ba0"
+      },
+      {
+        "file": "tests/knights-oneplace-p2-audit-local.test.cjs",
+        "sha256": "17d466c846475d77849480d8ff8a7e3f208e1525af78b71aaed2276a7ec134ca"
+      },
+      {
+        "file": "tests/knights-oneplace-p3-audit-local.test.cjs",
+        "sha256": "403595bb9bdd483633d0262d3462c3936e72693a949941e2b494780398170079"
+      },
+      {
+        "file": "tests/knights-oneplace-p4-audit-local.test.cjs",
+        "sha256": "e461477b9921092f97dc60aa02d20799575ca95d613dd8f9b64f1490cda95833"
+      },
+      {
+        "file": "tests/knights-owner-auto-local.test.cjs",
+        "sha256": "67612f04727a0f15e19acf1c94d053f6dc80928c5601bcdc2b92d2d8e9ff1372"
+      },
+      {
+        "file": "tests/knights-r2b-local.test.cjs",
+        "sha256": "64ffffe44fa63cfbaf394aa6f6e601f753e555f5b51cbc62c4aeff03cb6e2a83"
+      },
+      {
+        "file": "tests/knights-release-local.test.cjs",
+        "sha256": "6c7745a163ca7b863da02338b18017c5d0a3b8eb514c4dbfa7c2fde6a115d9b6"
+      },
+      {
+        "file": "tests/knights-rising-star-audit-local.test.cjs",
+        "sha256": "67da9ad69c49de833d03543cfa64809c0de4053a6b78e2d4fc4966ea7c495606"
+      },
+      {
+        "file": "tests/knights-tv-points-audit-local.test.cjs",
+        "sha256": "1c27c43d94358ec19d17123ed645796ca28a88df3def2ec4aaae8422dcbfe6b7"
+      },
+      {
+        "file": "tests/near-audit-local.test.cjs",
+        "sha256": "ae72af4dd219697bc595884d5374352d697e0a5f62698c194efeb4e4ba19c347"
+      },
+      {
+        "file": "tests/surah-search-audit-local.test.cjs",
+        "sha256": "c4787fe4ac206cd827bf6f5f584658008d4dd13b50b32d4ba3a20d8c6ae7cc56"
+      },
+      {
+        "file": "tests/teacher-ui-audit-local.test.cjs",
+        "sha256": "49e579ab8d7680210ca7a9e5bbd0774d34b69dc3bcc5b40e3f4467a6b1df1a6c"
+      }
+    ]
   }
 }

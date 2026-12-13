@@ -17,7 +17,7 @@ const ADDED = ['tests/rules/teacher.test.js', 'tests/teacher-ui-local.test.cjs',
     'tests/teacher-r3-home-local.test.cjs'];
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim();
 const sha = text => createHash('sha256').update(text).digest('hex');
-const rawCurrent = file => require('./helpers/batch-12-audit.cjs').beforeBatch12(fs.readFileSync(path.join(root, file), 'utf8'), file);
+const rawCurrent = file => require('./helpers/batch-12-audit.cjs').beforeBatch12(require('./helpers/girls-overlay.cjs').auditText(file), file);
 const current = file => require('./helpers/teacher-r4-audit.cjs').beforeTeacherR4(require('./helpers/teacher-offline-audit.cjs').beforeTeacherOffline(require('./helpers/tv-isha-audit.cjs').beforeTvIsha(require('./helpers/teacher-toast-audit.cjs').beforeTeacherToastColor(require('./helpers/week-messages-audit.cjs').beforeWeekMessagesLastSchoolWeek(require('./helpers/message-text-audit.cjs').beforeParentMessageText(require('./helpers/teacher-login-wait-audit.cjs').beforeTeacherLoginWait(require('./helpers/teacher-draft-audit.cjs').beforeTeacherDraft(require('./helpers/tv-knights-reveal-audit.cjs').beforeTvKnightsReveal(rawCurrent(file), file), file), file), file), file), file), file), file), file);
 const added28 = () => require('./rules/design-expectation-audit.json').teacherAccountsR4.addedFiles.map(r => r.file);
 const added29 = () => require('./rules/design-expectation-audit.json').teacherOffline.addedFiles.map(r => r.file);
@@ -31,8 +31,7 @@ const added37 = () => require('./rules/design-expectation-audit.json').batch12.a
 const added38 = () => require('./rules/design-expectation-audit.json').near.addedFiles.map(r => r.file);
 const added30 = () => require('./rules/design-expectation-audit.json').tvIshaIqama.addedFiles.map(r => r.file);
 // تجهيز نشر 8: 1435aef التزم الملفات المضافة؛ الجرد يجمع تغييرات الأساس والمتبقي غير المتتبَّع، والوجود يُحسم في الأساس نفسه.
-const filesSince = base => [...new Set([...git('diff', '--name-only', base).split(/\r?\n/),
-    ...git('ls-files', '--others', '--exclude-standard').split(/\r?\n/)])].filter(Boolean).sort();
+const filesSince = base => require('./helpers/girls-overlay.cjs').historicalFilesSince(base);
 const addedSince = base => filesSince(base).filter(file => !existsAt(base, file));
 const original = file => cp.execFileSync('git', ['show', BASE + ':' + file], { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).replaceAll('\r\n', '\n');
 

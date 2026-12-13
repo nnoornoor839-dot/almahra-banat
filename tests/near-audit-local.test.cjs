@@ -9,11 +9,11 @@ const { beforeNear } = require('./helpers/near-audit.cjs');
 const root = path.resolve(__dirname, '..');
 const base = '9d7ff0e';
 const sha = text => crypto.createHash('sha256').update(text).digest('hex');
-const current = file => fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\r\n', '\n');
+const { auditText, historicalFilesSince } = require('./helpers/girls-overlay.cjs');
+const current = file => auditText(file).replaceAll('\r\n', '\n');
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).trim();
 const existsAtBase = file => cp.spawnSync('git', ['cat-file', '-e', `${base}:${file}`], { cwd: root }).status === 0;
-const filesSince = () => [...new Set([...git('diff', '--name-only', base).split(/\r?\n/),
-    ...git('ls-files', '--others', '--exclude-standard').split(/\r?\n/)])].filter(Boolean).sort();
+const filesSince = () => historicalFilesSince(base);
 
 test('إصلاح 4: beforeNear لا يغير نهايات أسطر ملف بلا قطعة قريب', () => {
     const original = 'A\r\r\nB\r\n';

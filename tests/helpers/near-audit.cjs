@@ -6,6 +6,11 @@ const sha = text => crypto.createHash('sha256').update(text).digest('hex');
 function beforeNear(text, file = 'index.html') {
     const row = require('../rules/design-expectation-audit.json').near?.changes.find(x => x.file === file);
     if (!row) return text;
+    if (file === 'index.html') {
+        const girls = require('../rules/design-expectation-audit.json').girlsOverlay;
+        if (girls.hunks.some(h => text.includes(h.after[0])))
+            text = require('./girls-overlay.cjs').beforeGirlsOverlay(text, file);
+    }
     const normalized = text.replaceAll('\r\n', '\n');
     if (sha(normalized) !== row.sha256) return text;
     const lines = normalized.split('\n');
