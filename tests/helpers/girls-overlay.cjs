@@ -52,13 +52,13 @@ function auditText(file) {
     const edit = (row.auditEdits || []).find(entry => entry.file === file);
     if (!edit) return raw;
     assert.equal(sha(raw), edit.sha256, `girls overlay: audit edit ${file} hash mismatch`);
-    return cp.execFileSync('git', ['show', `eafc507:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+    return cp.execFileSync('git', ['show', `f55f5cd:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
 }
 
 function historicalFilesSince(base) {
     assertGirlsPrivateFiles();
     assertAuditEdits();
-    const changed = cp.execFileSync('git', ['diff', '--name-only', base, 'eafc507'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
+    const changed = cp.execFileSync('git', ['diff', '--name-only', base, 'f55f5cd'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
     const untracked = cp.execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
     const privateFiles = new Set(row.privateFiles.map(entry => entry.file));
     return [...new Set([...changed, ...untracked])].filter(file => file && !privateFiles.has(file)).sort();
@@ -67,7 +67,7 @@ function historicalFilesSince(base) {
 function historicalModifiedSince(base) {
     assertGirlsPrivateFiles();
     assertAuditEdits();
-    const changed = cp.execFileSync('git', ['diff', '--name-only', '--diff-filter=M', base, 'eafc507'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
+    const changed = cp.execFileSync('git', ['diff', '--name-only', '--diff-filter=M', base, 'f55f5cd'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
     const privateFiles = new Set(row.privateFiles.map(entry => entry.file));
     return changed.filter(file => file && !privateFiles.has(file));
 }
