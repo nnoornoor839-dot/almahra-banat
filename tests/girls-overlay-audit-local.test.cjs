@@ -12,7 +12,7 @@ const overlay = () => require('./helpers/girls-overlay.cjs');
 
 test('عكس أسطر البنات الخمسة يعيد index.html للبنين بايتاً بايتاً', () => {
     const restored = overlay().beforeGirlsOverlay(read('index.html'), 'index.html');
-    assert.equal(sha(restored), '72b7b0793952e501f6bfba834b9b8ada74cef812216dd88555a3406c31356eb4');
+    assert.equal(sha(restored), 'b943958f1139517317e038328e593eee659d0abd7b326007b8a203080b21f2eb');
 });
 
 test('طفرة حرف سادس خارج الأسطر الخمسة تُرفض', () => {
@@ -33,12 +33,12 @@ test('فروق فرع البنات عن مرجع البنين محصورة بب�
     const expected = {
         '.firebaserc': 'bdfb655c59276223d7ff22bdc727079dd8fb4db50e9db6659fb15d71ee029e36',
         'firebase-config.js': '5d73bc5d783aaa3bfac00838bd8b23dac4645dab2c51d9f4fd61dc94bec1d5ee',
-        'index.html': 'd75f409368a64e4fa0811043d3814c563c41f3a43acc3d5040957f39e1c9e00c',
+        'index.html': 'c3cda5e5d10ecfdb6fba9ee6af17931086101931f6a663c3ca6c465c1fdc171b',
         'tests/girls-hide-period-local.test.cjs': '28e466190f81ac95845ec152ad6778465e9aa5c7ecd43266136b1ab4a0b2e2c4'
     };
     const changed = cp.execFileSync('git', ['diff', '--name-only', '086a349', 'e22874d'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/).sort();
     assert.deepEqual(changed, Object.keys(expected).sort());
-    const products = cp.execFileSync('git', ['diff', '--name-only', '498494d', '--', '.', ':!tests'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean).sort();
+    const products = cp.execFileSync('git', ['diff', '--name-only', '5d3ba1d', '--', '.', ':!tests'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean).sort();
     assert.deepEqual(products, ['.firebaserc', 'firebase-config.js', 'index.html']);
     for (const [file, hash] of Object.entries(expected)) assert.equal(sha(fs.readFileSync(path.join(root, file))), hash, file);
 });
@@ -50,7 +50,7 @@ test('ملفات تدقيق الطبقة الجديدة وتعديلاتها م�
     const row = require('./rules/design-expectation-audit.json').girlsOverlay;
     const expected = [...row.auditEdits.map(e => e.file), 'tests/rules/design-expectation-audit.json',
         'tests/girls-overlay-audit-local.test.cjs', 'tests/helpers/girls-overlay.cjs', 'tests/girls-hide-period-local.test.cjs', 'tests/girls-supervisor-edit-local.test.cjs', 'tests/girls-teacher-followup-local.test.cjs'].sort();
-    const changed = cp.execFileSync('git', ['diff', '--name-only', '498494d', '--', 'tests'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
+    const changed = cp.execFileSync('git', ['diff', '--name-only', '5d3ba1d', '--', 'tests'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
     const untracked = cp.execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', 'tests'], { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/);
     assert.deepEqual([...new Set([...changed, ...untracked])].filter(Boolean).sort(), expected);
 });

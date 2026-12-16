@@ -51,12 +51,13 @@ function fixture() {
     return list;
 }
 
-function harness() {
+// الجولتان 2 و3 (دمج 5d3ba1d): الحزام يقبل قائمة ويوماً وبداية فصل وحلقات اختيارية؛ الافتراضي كما كان تماماً.
+function harness({ list = fixture(), today = TODAY, termStart = '2026-12-01', halaqaIds = IDS } = {}) {
     const state = { navigation: [], writes: [], selected: [], toasts: [],
-        season: { id: 'season-1', termStart: '2026-12-01', termEnd: '2027-01-28', calendar: [], frozenWeeks: { '2026-11-29': true, '2026-12-06': true } },
+        season: { id: 'season-1', termStart, termEnd: '2027-01-28', calendar: [], frozenWeeks: { '2026-11-29': true, '2026-12-06': true } },
         settings: { workingDays: [0, 1, 2, 3], stages: [], grades: [{ id: 'excellent', name: 'ممتاز' }],
             teachers: IDS.map((id, i) => ({ id: 't' + id, name: 'معلمة ' + NAMES[i] })),
-            halaqas: IDS.map((id, i) => ({ id, name: NAMES[i], teacherId: 't' + id, active: true })) } };
+            halaqas: IDS.map((id, i) => ({ id, name: NAMES[i], teacherId: 't' + id, active: true })).filter(h => halaqaIds.includes(h.id)) } };
     const elements = new Map();
     const element = id => {
         if (!elements.has(id)) elements.set(id, { id, style: {}, dataset: {}, innerHTML: '', textContent: '', title: '', contains: () => true, querySelectorAll: () => [] });
@@ -76,9 +77,9 @@ function harness() {
         getFollowupAbsentees: () => [], generalStalledMemorization: () => [], generalRecitationSupport: () => [],
         getGeneralSchoolDates: () => [], generalHomeFollowupCard: () => '', renderGeneralPerformance() {},
         quranMeta: { surahs: { references: Array.from({ length: 114 }, (_, i) => ({ name: { 77: 'سورة النبإ' }[i] || 'سورة ' + (i + 1) })) } },
-        fixtures: fixture() });
+        fixtures: list });
     const run = code => vm.runInContext(code, ctx);
-    run(`let students = fixtures, todayStr = '${TODAY}'; const weekKnightsState = new Map();
+    run(`let students = fixtures, todayStr = '${today}'; const weekKnightsState = new Map();
         let generalStudentsHalaqa = ''; let generalHomeExpanded = { context: '', stalled: false, support: false };
         const ALL_DAY_NAMES = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];`);
     run(html.match(/const teacherDisplaySurah = .*;/)[0]);
@@ -92,7 +93,7 @@ function harness() {
     // مقطع الخريطة والثابت كما هو في ملف البنات، بلا أي استبدال.
     run(between('let teacherFollowupView', 'function teacherFollowupHalaqaWord('));
     for (const name of ['teacherFollowupHalaqaWord', 'teacherFollowupReminderText', 'teacherFollowupCellHtml', 'teacherFollowupDetailHtml',
-        'teacherFollowupHtml', 'teacherFollowupModelNow', 'teacherFollowupRender', 'teacherFollowupAction'])
+        'teacherFollowupHtml', 'teacherFollowupStudentStart', 'teacherFollowupModelNow', 'teacherFollowupRender', 'teacherFollowupAction'])
         run(source(name));
     const content = () => element('teacherFollowupContent').innerHTML;
     return { state, element, content,
@@ -127,4 +128,24 @@ test('ب3 لا يظهر «متابعة إدخال المعلمين» في الص
     for (const part of shown) assert.equal(part.includes('متابعة إدخال المعلمين'), false);
     const code = html.split('\n').filter(line => line.includes('متابعة إدخال المعلمين') && !/^\s*(\/\/|\/\*)/.test(line));
     assert.deepEqual(code.map(line => line.trim()), ["title: ['متابعة إدخال المعلمين', 'متابعة إدخال المعلمات'],"]);
+});
+
+// الجولة 3 (fix3) والجولة 3-ب (fix3b) بثابت البنات كما هو في الملف.
+const girl = (name, halaqaId, joinedOn, history = {}) => ({ id: name, name, halaqaId, joinedOn, history });
+
+test('ب4 الجولة 3: خانة يوم ماضٍ بلا إدخال ⇒ «بلا إدخال»، وخانة بلا محسوبات ⇒ «لا طالبات» لا «لا طلاب»', () => {
+    const list = fixture();
+    list.filter(s => s.halaqaId === 'a').forEach(s => { delete s.history['2026-12-14']; });
+    const markup = harness({ list }).render();
+    assert.match(markup, /class="gef-cell gef-none-past"[^>]*aria-label="أ · الإثنين: بلا إدخال"><span>بلا إدخال<\/span>/);
+    const empty = harness({ list: [girl('طالبة جديدة', 'a', '2026-12-14')], halaqaIds: ['a'] }).render();
+    assert.deepEqual(empty.match(/<span class="gef-cell gef-empty">[^<]*<\/span>/g), ['<span class="gef-cell gef-empty">لا طالبات</span>']);
+    assert.equal(empty.includes('لا طلاب'), false);
+});
+
+test('ب5 الجولة 3-ب: حلقة فيها 3 طالبات ناقصات في يومين ماضيين (5 خانات) ⇒ «من أيام سابقة: باقي 3 طالبات في حلقة واحدة»', () => {
+    const list = [girl('طالبة 1', 'a', '2026-12-10'), girl('طالبة 2', 'a', '2026-12-10'), girl('طالبة 3', 'a', '2026-12-10', { '2026-12-15': { attended: true } })];
+    const markup = harness({ list, today: '2026-12-16', termStart: '2026-12-14', halaqaIds: ['a'] }).render();
+    assert.ok(text(markup).includes('من أيام سابقة: باقي 3 طالبات في حلقة واحدة'), text(markup));
+    assert.equal(/باقي 5|طلاب/.test(text(markup)), false, 'يعدّ الطالبات المختلفات لا الخانات، وبصيغة البنات');
 });

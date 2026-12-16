@@ -14,6 +14,9 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const copy = value => JSON.parse(JSON.stringify(value));
 const FEMININE_LINE = 'const TEACHER_FOLLOWUP_FEMININE = true; // البنات: true';
+// الجولة 3: نص الدليل بصيغتيه [المذكر، المؤنث] حرفياً كما في أمر fix3.
+const HELP3 = ['لكل حلقة في كل يوم دراسي: هل أُدخلت حال كل طالب (سمّع، أو غاب، أو حضر بلا تسميع)، ومن بقي. «اكتمل» تعني أن لكل طالب حالاً في ذلك اليوم، لا أن الجميع سمّعوا. والجدول لا يقيس من أدخل ولا متى. ويوم الإجازة يظهر «إجازة» إذا أُضيف في التقويم الدراسي.',
+    'لكل حلقة في كل يوم دراسي: هل أُدخلت حال كل طالبة (سمّعت، أو غابت، أو حضرت بلا تسميع)، ومن بقيت. «اكتمل» تعني أن لكل طالبة حالاً في ذلك اليوم، لا أن الجميع سمّعن. والجدول لا يقيس من أدخل ولا متى. ويوم الإجازة يظهر «إجازة» إذا أُضيف في التقويم الدراسي.'];
 
 function source(name, text = html) {
     const start = text.search(new RegExp(`(?:async )?function ${name}\\(`));
@@ -121,7 +124,7 @@ function harness(list = fixture(), today = TODAY, { feminine = true, tz = '' } =
     if (!feminine) assert.ok(region.includes(FEMININE_LINE), 'ثابت التأنيث في سطر مستقل: ' + FEMININE_LINE);
     run(feminine ? region : region.replace(FEMININE_LINE, FEMININE_LINE.replace('= true;', '= false;')));
     for (const name of ['teacherFollowupHalaqaWord', 'teacherFollowupReminderText', 'teacherFollowupCellHtml', 'teacherFollowupDetailHtml',
-        'teacherFollowupHtml', 'teacherFollowupModelNow', 'teacherFollowupRender', 'teacherFollowupAction'])
+        'teacherFollowupHtml', 'teacherFollowupStudentStart', 'teacherFollowupModelNow', 'teacherFollowupRender', 'teacherFollowupAction'])
         run(source(name));
     const content = () => element('teacherFollowupContent').innerHTML;
     return { state, list, ctx, run, element, content,
@@ -312,7 +315,7 @@ test('م11: صباح الأربعاء بلا تسجيل: خانات اليوم �
     assert.equal(cellOf(m, 'a', TODAY).kind, 'none');
     assert.match(cellMarkup(markup, 'a', TODAY), /class="gef-cell gef-none-past"/);
     assert.match(cellMarkup(markup, 'b', TODAY), /class="gef-cell gef-past"/);
-    assert.equal(m.status.past, 'من أيام سابقة: باقي 36 طالبة في 3 حلقات');
+    assert.equal(m.status.past, 'من أيام سابقة: باقي 34 طالبة في 3 حلقات');   // fix3b: طلاب مختلفون (أ 18 وب 12 وج 4)؛ كان 36 خانة
     assert.deepEqual(m.rows.map(r => r.id), IDS, 'كل الحلقات «لم تبدأ» اليوم؛ الأكثر فائتاً أولاً ثم ترتيب الحلقات');
 });
 
@@ -373,7 +376,7 @@ test('م15: الموسم المؤرشف أو التقويم غير المكتم�
     assert.match(section, /<h2 id="teacherFollowupTitle" class="gh-section-title"><span id="teacherFollowupTitleText"><\/span> <span id="teacherFollowupHelp" class="general-help" title="">؟<\/span><\/h2>/);
     h.state.archived = false; h.state.season = season(); h.render();
     assert.equal(h.element('teacherFollowupTitleText').textContent, 'متابعة إدخال المعلمات');
-    assert.equal(h.element('teacherFollowupHelp').title, 'لكل حلقة ولكل يوم دراسي: هل اكتمل الإدخال، وكم بقي، ومن بقي.');
+    assert.equal(h.element('teacherFollowupHelp').title, HELP3[1]);
 });
 
 test('م16 (ساكن؛ القياس الحقيقي على 390 لوكيل التصوير): الجدول ثابت التخطيط، والخانة 44 فأكثر، ولا خط دون 13', () => {
@@ -476,7 +479,7 @@ test('ب2 (ع2): صياغة عدد الطلاب في سطر «اليوم»: 1 و
 
 test('ب7-4: سطر «من أيام سابقة» يأخذ الاسم المعدود، وعدد الحلقات: واحدة وحلقتين و3 حلقات و11 حلقة', () => {
     assert.equal(harness().model().status.past, 'من أيام سابقة: باقي طالبتان في حلقة واحدة');
-    assert.equal(harness(fixture(), '2026-12-16').model().status.past, 'من أيام سابقة: باقي 36 طالبة في 3 حلقات');
+    assert.equal(harness(fixture(), '2026-12-16').model().status.past, 'من أيام سابقة: باقي 34 طالبة في 3 حلقات');   // fix3b: كان 36 خانة
     const past = (k, left) => { const h = smallHarness(k, left, {}); h.run(`todayStr = '2026-12-16'`); return h.model().status.past; };
     assert.equal(past(1, 1), 'من أيام سابقة: باقي طالبة واحدة في حلقة واحدة');
     assert.equal(past(2, 1), 'من أيام سابقة: باقي طالبتان في حلقتين');
@@ -690,4 +693,248 @@ test('ب7-7: قائمة نافذة «حضور وغياب الحلقة» بشري
     const modal = between('<div id="generalAbsenceModal"', '<!-- نافذة إعدادات مواقيت البومودورو -->');
     assert.doesNotMatch(modal, /onscroll|shadow-inner/);
     assert.doesNotMatch(html, /gef-absence-scroll['"]?\)?\.addEventListener|querySelector\('\.gef-absence-scroll'\)/, 'لا JavaScript');
+});
+
+// =====================================================================================
+// الجولة 2 (fix2، 2026-12-16): البطاقة القسم 14 بتعديل المدير — بداية الطالب في القسم وحده = الأقدم من:
+// (أ) الأحدث من joinedOn وبداية الفصل، و(ب) أول يوم في سجله إن كان له سجل. وبلا joinedOn أو بقيمة غير صالحة الشكل كما كانت (generalAttendanceStart).
+// أمثلة م19 إلى م24، وم25 حالة موقع البنات الحي (حلقة من 21 طالبة)، وم26 وم27 من تعديل المدير.
+// كلها على الأسبوع 13-12 إلى 16-12، وبداية الفصل 13-12، واليوم الأربعاء 16-12 ما لم يُذكر غير ذلك.
+// =====================================================================================
+const WED = '2026-12-16', PAST3 = ['2026-12-13', '2026-12-14', '2026-12-15'];
+const pupil = (name, halaqaId, joinedOn, history = {}) => ({ id: name, name, halaqaId, ...(joinedOn ? { joinedOn } : {}), history });
+const fullHistory = (dates = PAST3) => Object.fromEntries(dates.map(date => [date, { attended: true }]));
+function joinedHarness(list, { termStart = '2026-12-13', today = WED, halaqas = 1, feminine = false } = {}) {
+    const h = harness(list, today, { feminine });
+    h.state.settings = smallSettings(halaqas);
+    if (termStart === undefined) delete h.state.season.termStart; else h.state.season.termStart = termStart;
+    return h;
+}
+// الدالة التي يمرّرها القسم إلى teacherFollowupWeekModel نفسها (startForStudent)، تُلتقط من موضع الاستدعاء الحقيقي.
+function passedStart(h) {
+    h.run(`var __passedStart = null;
+        teacherFollowupWeekModel = (f => args => { __passedStart = args.startForStudent; return f(args); })(teacherFollowupWeekModel);`);
+    return student => { h.run('teacherFollowupModelNow()'); h.ctx.__student = student; return h.run('__passedStart(__student)'); };
+}
+const kinds = (m, id) => rowOf(m, id).cells.map(c => [c.date, c.kind, c.total, c.left]);
+
+test('م19: حلقة من 24 بلا أي سجل وjoinedOn 10-12 ⇒ الأحد والإثنين والثلاثاء «لم تبدأ» (24 و24)، وتدخل سطر «من أيام سابقة»، وخانة اليوم «لم تبدأ»', () => {
+    const list = Array.from({ length: 24 }, (_, i) => pupil(`طالب ${String(i + 1).padStart(2, '0')}`, 'h1', '2026-12-10'));
+    const h = joinedHarness(list), m = h.model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'none', 24, 24], ['2026-12-14', 'none', 24, 24], ['2026-12-15', 'none', 24, 24], [WED, 'none', 24, 24]]);
+    assert.equal(rowOf(m, 'h1').pastLeft, 72);
+    assert.equal(m.status.past, 'من أيام سابقة: باقي 24 طالباً في حلقة واحدة');   // fix3b: 24 طالباً مختلفاً؛ pastLeft يبقى 72 خانة
+    assert.equal(m.status.today, 'اليوم: لم يبدأ التسجيل بعد');
+    const markup = h.render();
+    for (const date of PAST3) assert.match(cellMarkup(markup, 'h1', date), /class="gef-cell gef-none-past"[\s\S]*بلا إدخال/, date);
+    assert.match(cellMarkup(markup, 'h1', WED), /class="gef-cell gef-none-today"[\s\S]*لم تبدأ/);
+    assert.doesNotMatch(markup, /gef-empty|لا طلاب/, 'لا خانة «لا طلاب» لحلقة فيها طلاب');
+});
+
+test('م20: طالب joinedOn 14-12 بلا سجل ⇒ لا يُعدّ في خانة الأحد، ويُعدّ من الإثنين', () => {
+    const list = [pupil('طالب ثابت', 'h1', '2026-12-10', fullHistory()), pupil('طالب جديد', 'h1', '2026-12-14')];
+    const m = joinedHarness(list).model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'ok', 1, 0], ['2026-12-14', 'left', 2, 1], ['2026-12-15', 'left', 2, 1], [WED, 'none', 2, 2]]);
+    assert.deepEqual(cellOf(m, 'h1', '2026-12-14').missing, ['طالب جديد']);
+    assert.equal(rowOf(m, 'h1').pastLeft, 2);
+});
+
+test('م21: طالب أول تسجيل له الثلاثاء وjoinedOn 10-12 ⇒ يُعدّ ناقصاً في خانتي الأحد والإثنين', () => {
+    const list = [pupil('طالب ثابت', 'h1', '2026-12-10', fullHistory()),
+        pupil('طالب متأخر', 'h1', '2026-12-10', { '2026-12-15': { attended: true, entries: { e1: { kind: 'new', grade: 'excellent', spec: { from: [78, 1], to: [78, 5] }, at: at('2026-12-15', '18:00') } } } })];
+    const m = joinedHarness(list).model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'left', 2, 1], ['2026-12-14', 'left', 2, 1], ['2026-12-15', 'ok', 2, 0], [WED, 'none', 2, 2]]);
+    for (const date of ['2026-12-13', '2026-12-14']) assert.deepEqual(cellOf(m, 'h1', date).missing, ['طالب متأخر'], date);
+    assert.equal(rowOf(m, 'h1').pastLeft, 2);
+    assert.equal(m.status.past, 'من أيام سابقة: باقي طالب واحد في حلقة واحدة');   // fix3b: الطالب المتأخر وحده في خانتين؛ كان «طالبان»
+});
+
+test('م22: طالب بلا joinedOn ⇒ بدايته كما كانت: أول يوم في سجله، أو اليوم بلا سجل', () => {
+    const list = [pupil('طالب ثابت', 'h1', '2026-12-10', fullHistory()),
+        pupil('طالب بلا انضمام بسجل', 'h1', '', fullHistory(['2026-12-14', '2026-12-15'])), pupil('طالب بلا انضمام ولا سجل', 'h1', '')];
+    const h = joinedHarness(list), m = h.model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'ok', 1, 0], ['2026-12-14', 'ok', 2, 0], ['2026-12-15', 'ok', 2, 0], [WED, 'none', 3, 3]]);
+    const start = passedStart(h);
+    for (const student of list.slice(1)) {
+        h.ctx.__student = student;
+        assert.equal(start(student), h.run('generalAttendanceStart(__student)'), student.name);
+    }
+    assert.deepEqual(list.slice(1).map(start), ['2026-12-14', WED]);
+});
+
+test('م23: عمود اليوم يساوي generalTodaySummary الحقيقية لكل حلقة وللمجموع (حلقة بلا سجل، وطالب بدأ تسجيله متأخراً، وغائب، وبلا joinedOn)، الثلاثاء والأربعاء', () => {
+    const list = [
+        ...Array.from({ length: 6 }, (_, i) => pupil(`أ ${i + 1}`, 'h1', '2026-12-10')),
+        pupil('ب متأخر', 'h2', '2026-12-10', { '2026-12-15': { attended: true, entries: { e1: { kind: 'new', grade: 'good', spec: { from: [78, 1], to: [78, 3] }, at: at('2026-12-15', '17:00') } } } }),
+        pupil('ب ثابت', 'h2', '2026-12-10', fullHistory()),
+        pupil('ب غائب', 'h2', '2026-12-10', { ...fullHistory(['2026-12-13', '2026-12-14']), '2026-12-15': { attended: false, absence: 'unexcused' } }),
+        pupil('ب بلا انضمام بسجل', 'h2', '', fullHistory(['2026-12-14'])),
+        pupil('ب بلا انضمام ولا سجل', 'h2', ''),
+        ...Array.from({ length: 3 }, (_, i) => pupil(`ج ${i + 1}`, 'h3', '2026-12-14', fullHistory(['2026-12-14'])))];
+    for (const today of ['2026-12-15', WED]) {
+        const h = joinedHarness(copy(list), { today, halaqas: 3 }), m = h.model();
+        const summaryOf = id => copy(h.run(`generalTodaySummary(students.filter(s => ${id ? `s.halaqaId === '${id}'` : 'true'}), todayStr, getProgramSettings(), getSchoolDayInfo(todayStr), getAttendanceState, generalAttendanceStart)`));
+        const cells = m.rows.map(r => r.cells[m.todayIndex]);
+        for (const row of m.rows) {
+            const cell = row.cells[m.todayIndex], s = summaryOf(row.id);
+            assert.deepEqual([cell.total, cell.left, cell.absent, cell.recorded - cell.absent], [s.total, s.unrecorded, s.absent, s.present], today + ' ' + row.id);
+        }
+        const all = summaryOf('');
+        assert.deepEqual([cells.reduce((n, c) => n + c.total, 0), cells.reduce((n, c) => n + c.left, 0)], [all.total, all.unrecorded], today);
+        // الثلاثاء: أ 6 من 6، ب 2 من 5 (بلا انضمام بسجل، وبلا انضمام ولا سجل)، ج 3 من 3. الأربعاء: لا تسجيل لأحد.
+        assert.deepEqual([all.total, all.unrecorded], today === WED ? [14, 14] : [14, 11], today);
+    }
+});
+
+test('م24: joinedOn قبل بداية الفصل ⇒ العدّ من بداية الفصل لا قبلها؛ وبداية الفصل الفارغة أو الغائبة لا يُقارَن بها', () => {
+    const h = joinedHarness([]), start = passedStart(h);
+    assert.equal(start(pupil('قبل الفصل', 'h1', '2026-12-10')), '2026-12-13');
+    assert.equal(start(pupil('قبل الفصل بسجل لاحق', 'h1', '2026-12-10', fullHistory(['2026-12-15']))), '2026-12-13', 'السجل لا يؤخّر البداية');
+    assert.equal(start(pupil('بعد بداية الفصل', 'h1', '2026-12-14')), '2026-12-14', 'الأحدث لا الأقدم');
+    assert.equal(start(pupil('يوم بداية الفصل', 'h1', '2026-12-13')), '2026-12-13');
+    h.state.season.termStart = '';
+    assert.equal(start(pupil('فصل فارغ', 'h1', '2026-12-10')), '2026-12-10');
+    delete h.state.season.termStart;
+    assert.equal(start(pupil('فصل غائب', 'h1', '2026-12-10')), '2026-12-10');
+    // في الجدول: بداية الفصل الإثنين 14-12 ⇒ لا عمود للأحد، والطالب يُعدّ من الإثنين.
+    const m = joinedHarness([pupil('طالب', 'h1', '2026-12-10')], { termStart: '2026-12-14' }).model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-14', 'none', 1, 1], ['2026-12-15', 'none', 1, 1], [WED, 'none', 1, 1]]);
+});
+
+test('م25 (موقع البنات الحي، حلقة من 21): اثنتان غائبتان الإثنين فقط والباقيات بلا سجل ⇒ الأحد «لم تبدأ» 21، والإثنين «باقي 19» لا «اكتمل»، والثلاثاء «لم تبدأ» من 21 وتفصيله 21 اسماً', () => {
+    const list = Array.from({ length: 21 }, (_, i) => pupil(`طالبة ${String(i + 1).padStart(2, '0')}`, 'h1', '2026-12-10',
+        i < 2 ? { '2026-12-14': { attended: false, absence: 'excused' } } : {}));
+    const h = joinedHarness(list, { feminine: true }), m = h.model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'none', 21, 21], ['2026-12-14', 'left', 21, 19], ['2026-12-15', 'none', 21, 21], [WED, 'none', 21, 21]]);
+    assert.equal(m.status.past, 'من أيام سابقة: باقي 21 طالبة في حلقة واحدة');   // fix3b: 21 طالبة مختلفة؛ كان 61 خانة (21+19+21)
+    let markup = h.render();
+    assert.match(cellMarkup(markup, 'h1', '2026-12-13'), /class="gef-cell gef-none-past"[\s\S]*بلا إدخال/);
+    assert.match(cellMarkup(markup, 'h1', '2026-12-14'), /class="gef-cell gef-past"[\s\S]*باقي 19/);
+    assert.doesNotMatch(cellMarkup(markup, 'h1', '2026-12-14'), /اكتمل/);
+    assert.match(cellMarkup(markup, 'h1', '2026-12-15'), /class="gef-cell gef-none-past"[\s\S]*بلا إدخال/);
+    const tuesday = detailOf(h.act({ gef: 'cell', halaqa: 'h1', date: '2026-12-15' }))[0];
+    assert.match(tuesday, /<div class="gef-detail-meta">لم تُسجَّل أي طالبة من <b>21<\/b><\/div>/);
+    assert.match(tuesday, /لم تُسجَّل بعد \(21\)/);
+    assert.equal((tuesday.match(/class="gef-chip"/g) || []).length, 21);
+    const monday = detailOf(h.act({ gef: 'cell', halaqa: 'h1', date: '2026-12-14' }))[0];
+    assert.match(text(monday), /سُجّلت 2 من 21 \(غابت 2\)/);
+    assert.equal((monday.match(/class="gef-chip"/g) || []).length, 19);
+});
+
+test('م26: طالبة joinedOn 14-12 ولها سجل حضور يوم 13-12 ⇒ تُعدّ يوم 13-12 (لا يُتخطّى يوم مسجَّل فعلاً)', () => {
+    const list = [pupil('طالبة سُجّلت قبل انضمامها', 'h1', '2026-12-14', { '2026-12-13': { attended: true } })];
+    const h = joinedHarness(list), m = h.model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'ok', 1, 0], ['2026-12-14', 'none', 1, 1], ['2026-12-15', 'none', 1, 1], [WED, 'none', 1, 1]]);
+    const start = passedStart(h);
+    assert.equal(start(list[0]), '2026-12-13');
+    // السجل الأقدم من بداية الفصل الأحدث يغلب أيضاً، والسجل الأحدث لا يؤخّر البداية.
+    assert.equal(start(pupil('سجل قبل الفصل', 'h1', '2026-12-10', { '2026-12-11': { attended: true } })), '2026-12-11');
+    assert.equal(start(pupil('سجل بعد الانضمام', 'h1', '2026-12-14', { '2026-12-15': { attended: true } })), '2026-12-14');
+    // مفتاح سجل غير تاريخ لا يُعدّ سجلاً.
+    assert.equal(start(pupil('مفتاح غير تاريخ', 'h1', '2026-12-14', { notes: { attended: true } })), '2026-12-14');
+});
+
+test('م27: joinedOn بقيمة غير صالحة الشكل ⇒ البداية كما كانت (generalAttendanceStart)', () => {
+    const h = joinedHarness([]), start = passedStart(h);
+    for (const joinedOn of ['10-12-2026', '2026/12/10', '2026-12-1', 'abc', 20261210, '2026-02-30', { at: 1 }])
+        for (const history of [{}, { '2026-12-14': { attended: true } }]) {
+            const student = { id: 'x', name: 'x', halaqaId: 'h1', joinedOn, history };
+            h.ctx.__student = student;
+            assert.equal(start(student), h.run('generalAttendanceStart(__student)'), JSON.stringify([joinedOn, Object.keys(history)]));
+        }
+    const m = joinedHarness([pupil('طالب ثابت', 'h1', '2026-12-10', fullHistory()), { id: 'y', name: 'تاريخ مقلوب', halaqaId: 'h1', joinedOn: '10-12-2026', history: {} }]).model();
+    assert.deepEqual(kinds(m, 'h1'), [['2026-12-13', 'ok', 1, 0], ['2026-12-14', 'ok', 1, 0], ['2026-12-15', 'ok', 1, 0], [WED, 'none', 2, 2]]);
+});
+
+// =====================================================================================
+// الجولة 3 (fix3، 2026-12-16): تسميات الأيام الماضية ونص الدليل. الجدول «جدول متابعة»: لا يقيس من أدخل ولا متى.
+// ت3-1 إلى ت3-5 بدوال العرض الحقيقية في vm.
+// =====================================================================================
+const FORMS3 = [['masculine', false, 'لا طلاب'], ['feminine', true, 'لا طالبات']];
+
+test('ت3-1: خانة none في يوم ماضٍ ⇒ «بلا إدخال» والمنطوق كذلك، وفي اليوم ⇒ «لم تبدأ»؛ بالصيغتين', () => {
+    for (const [form, feminine] of FORMS3) {
+        const h = harness(fixture(), WED, { feminine }), m = h.model(), markup = h.render();
+        assert.equal(cellOf(m, 'a', TODAY).kind, 'none', form + ' ضابط: خانة أ الثلاثاء none');
+        const past = cellMarkup(markup, 'a', TODAY);
+        assert.match(past, /class="gef-cell gef-none-past"/, form);
+        assert.match(past, /aria-label="أ · الثلاثاء: بلا إدخال"><span>بلا إدخال<\/span>/, form + ' الماضي');
+        assert.doesNotMatch(past, /لم تبدأ/, form + ' الماضي');
+        for (const id of IDS) {
+            const today = cellMarkup(markup, id, WED);
+            assert.match(today, new RegExp(`class="gef-cell gef-none-today"[^>]*aria-label="${NAMES[IDS.indexOf(id)]} · الأربعاء: لم تبدأ"><span>لم تبدأ</span>`), form + ' اليوم ' + id);
+            assert.doesNotMatch(today, /بلا إدخال/, form + ' اليوم ' + id);
+        }
+    }
+});
+
+test('ت3-2: خانة none في أسبوع محسوم ⇒ «بلا إدخال» والمنطوق كذلك', () => {
+    const list = fixture();
+    list.filter(s => s.halaqaId === 'a').forEach(s => { delete s.history['2026-12-09']; });
+    const h = harness(list);
+    h.render();
+    const markup = h.act({ gef: 'week', step: '-7' });
+    assert.equal(h.model().settled, true);
+    assert.equal(cellOf(h.model(), 'a', '2026-12-09').kind, 'none');
+    const cell = cellMarkup(markup, 'a', '2026-12-09');
+    assert.match(cell, /aria-label="أ · الأربعاء: بلا إدخال"><span>بلا إدخال<\/span>/);
+    assert.doesNotMatch(markup, /لم تبدأ/);
+});
+
+test('ت3-3: خانة empty ⇒ نص ظاهر «لا طلاب» / «لا طالبات» لا «—»، وخانة future ⇒ «—» كما هي', () => {
+    for (const [form, feminine, word] of FORMS3) {
+        const h = joinedHarness([pupil('طالب جديد', 'h1', '2026-12-14')], { today: TODAY, feminine }), m = h.model();
+        assert.deepEqual(kinds(m, 'h1').map(c => c[1]), ['empty', 'none', 'none', 'future'], form);
+        const markup = h.render();
+        assert.deepEqual(markup.match(/<span class="gef-cell gef-empty">[^<]*<\/span>/g), [`<span class="gef-cell gef-empty">${word}</span>`], form);
+        assert.deepEqual(markup.match(/<span class="gef-cell gef-future"[^>]*>[^<]*<\/span>/g), ['<span class="gef-cell gef-future" aria-label="لم يأتِ">—</span>'], form);
+        assert.equal((markup.match(/>—</g) || []).length, 1, form + ' «—» للخانة future وحدها');
+    }
+});
+
+test('ت3-4: نص الدليل (help) بالصيغتين حرفياً', () => {
+    for (const [form, feminine] of FORMS3) {
+        const h = harness(fixture(), TODAY, { feminine });
+        h.render();
+        assert.equal(h.element('teacherFollowupHelp').title, HELP3[feminine ? 1 : 0], form);
+    }
+});
+
+test('ت3-5 (ساكن): صنف «لا طلاب» الجديد بألوان القسم القائمة، بلا أحمر ولا أسود، ومستقل عن شكل «—»', () => {
+    const css = between('<style id="teacherFollowupStyles">', '</style>');
+    const rules = css.match(/[^}]*\.gef-empty[^{]*\{[^}]*\}/g) || [];
+    assert.equal(rules.length, 1, 'قاعدة واحدة');
+    const body = rules[0].slice(rules[0].indexOf('{') + 1, -1);
+    assert.match(body, /color:/);
+    for (const [, value] of body.matchAll(/(?:color|background|border)[^:]*:([^;]+)/g))
+        for (const token of value.trim().split(/\s+/)) assert.match(token, /^var\(--(?:general|green|gold)-[a-z0-9-]+\)$/, 'لون من درجات القسم: ' + token);
+    assert.doesNotMatch(body, /red|black|#|rgb|hsl|--red|--black/i);
+    assert.doesNotMatch(rules[0], /gef-future/, 'مستقل عن شكل «—»');
+    assert.doesNotMatch(css.match(/\.gef-cell\.gef-future \{[^}]*\}/)[0], /gef-empty/);
+});
+
+// الجولة 3-ب (fix3b): سطر «من أيام سابقة» يعدّ الطلاب المختلفين (pastStudents) لا خانات (طالب × يوم) الناقصة (pastLeft).
+// pastLeft باقٍ كما هو للترتيب.
+const statusLine = markup => text(markup.match(/<div class="gef-status">[\s\S]*?<\/div>/)[0]);
+
+test('ت3-6: حلقة من 3، يومان ماضيان بلا إدخال والثالث سُجّل في أحدهما ⇒ 5 خانات ناقصة و«باقي 3 طلاب في حلقة واحدة»؛ بالصيغتين', () => {
+    for (const [form, feminine, line] of [['masculine', false, 'من أيام سابقة: باقي 3 طلاب في حلقة واحدة'], ['feminine', true, 'من أيام سابقة: باقي 3 طالبات في حلقة واحدة']]) {
+        const list = [pupil('طالب 1', 'h1', '2026-12-10'), pupil('طالب 2', 'h1', '2026-12-10'), pupil('طالب 3', 'h1', '2026-12-10', fullHistory(['2026-12-15']))];
+        const h = joinedHarness(list, { termStart: '2026-12-14', feminine }), m = h.model();
+        assert.deepEqual(kinds(m, 'h1'), [['2026-12-14', 'none', 3, 3], ['2026-12-15', 'left', 3, 2], [WED, 'none', 3, 3]], form);
+        assert.equal(rowOf(m, 'h1').pastLeft, 5, form + ' الخانات الناقصة كما هي');
+        assert.equal(m.status.past, line, form);
+        assert.match(statusLine(h.render()), new RegExp(line), form + ' في العرض');
+        assert.equal(rowOf(m, 'h1').pastStudents, 3, form + ' الطلاب المختلفون');
+    }
+});
+
+test('ت3-7: حلقتان: طالبان ناقصان في 3 أيام (6 خانات) وطالب ناقص في يوم واحد ⇒ «باقي 3 طلاب في حلقتين»، والترتيب على pastLeft كما هو', () => {
+    const list = [pupil('أ 1', 'h1', '2026-12-10'), pupil('أ 2', 'h1', '2026-12-10'),
+        pupil('ب 1', 'h2', '2026-12-10', fullHistory(['2026-12-13', '2026-12-14'])), pupil('ب 2', 'h2', '2026-12-10', fullHistory())];
+    const h = joinedHarness(list, { halaqas: 2 }), m = h.model();
+    assert.deepEqual(m.rows.map(r => [r.id, r.pastLeft]), [['h1', 6], ['h2', 1]], 'الترتيب على pastLeft كما هو');
+    assert.equal(m.status.past, 'من أيام سابقة: باقي 3 طلاب في حلقتين');
+    assert.match(statusLine(h.render()), /من أيام سابقة: باقي 3 طلاب في حلقتين/);
+    assert.deepEqual(m.rows.map(r => [r.id, r.pastStudents]), [['h1', 2], ['h2', 1]]);
 });
